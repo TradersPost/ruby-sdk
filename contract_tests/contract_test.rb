@@ -20,9 +20,9 @@ class ContractTest < Minitest::Test
   end
 
   def test_account_get_sends_the_bearer_token_and_parses_the_account
-    account = TradersPost::AccountApi.new(client(TOKEN)).account_get
+    account = client(TOKEN).account.get
 
-    assert_instance_of TradersPost::Account, account
+    assert_instance_of TradersPost::AccountDetails, account
     assert_equal '9a4c2e17-3d58-4b60-a1f9-7c0e5d8b3a26', account.id
     assert_equal 'Wage Capital', account.name
     assert_equal true, account.is_active
@@ -35,7 +35,7 @@ class ContractTest < Minitest::Test
 
   def test_account_get_with_a_wrong_token_raises_an_api_error_with_status_401
     error = assert_raises(TradersPost::ApiError) do
-      TradersPost::AccountApi.new(client('wrong-token')).account_get
+      client('wrong-token').account.get
     end
 
     assert_equal 401, error.code
@@ -43,7 +43,7 @@ class ContractTest < Minitest::Test
   end
 
   def test_strategies_enable_passes_the_idempotency_key
-    outcome = TradersPost::StrategiesApi.new(client(TOKEN)).strategies_enable('strat-1', idempotency_key: 'key-123')
+    outcome = client(TOKEN).strategies.enable('strat-1', idempotency_key: 'key-123')
 
     assert_equal true, outcome.result.enabled
     assert_equal true, outcome.result.changed
@@ -54,7 +54,7 @@ class ContractTest < Minitest::Test
   end
 
   def test_strategies_enable_with_dry_run_answers_the_previewed_branch
-    outcome = TradersPost::StrategiesApi.new(client(TOKEN)).strategies_enable('strat-1', dry_run: true)
+    outcome = client(TOKEN).strategies.enable('strat-1', dry_run: true)
 
     assert_instance_of TradersPost::StrategiesEnablePreviewed, outcome
     assert_equal true, outcome.dry_run
@@ -70,12 +70,7 @@ class ContractTest < Minitest::Test
   private
 
   def client(token)
-    uri = URI(BASE_URL)
-    config = TradersPost::Configuration.new
-    config.scheme = uri.scheme
-    config.host = "#{uri.host}:#{uri.port}"
-    config.access_token = token
-    TradersPost::ApiClient.new(config)
+    TradersPost::Client.new(token, base_url: BASE_URL)
   end
 
   def mock(path)

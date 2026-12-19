@@ -111,7 +111,7 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [TickerAssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index (the index itself, such as SPX), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    # @return [Quotes]
+    # @return [QuoteList]
     def connection_accounts_quotes_list(id, symbols, opts = {})
       data, _status_code, _headers = connection_accounts_quotes_list_with_http_info(id, symbols, opts)
       data
@@ -124,7 +124,7 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [TickerAssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index (the index itself, such as SPX), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    # @return [Array<(Quotes, Integer, Hash)>] Quotes data, response status code and response headers
+    # @return [Array<(QuoteList, Integer, Hash)>] QuoteList data, response status code and response headers
     def connection_accounts_quotes_list_with_http_info(id, symbols, opts = {})
       if @api_client.config.debugging
         @api_client.config.logger.debug 'Calling API: QuotesApi.connection_accounts_quotes_list ...'
@@ -167,7 +167,7 @@ module TradersPost
       post_body = opts[:debug_body]
 
       # return_type
-      return_type = opts[:debug_return_type] || 'Quotes'
+      return_type = opts[:debug_return_type] || 'QuoteList'
 
       # auth_names
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']

@@ -1,6 +1,6 @@
 # TradersPost Ruby SDK
 
-The Ruby client for the [TradersPost API](https://docs.traderspost.io), generated from the API's OpenAPI description. Use it to
+The Ruby client for the [TradersPost API](https://docs.traderspost.io). Use it to
 read and change your account, strategies, subscriptions, orders and positions from Ruby code.
 
 | | |
@@ -33,11 +33,9 @@ cover reading, configuration and paper trading. Keep tokens out of source contro
 ```ruby
 require 'traderspost'
 
-TradersPost.configure do |config|
-  config.access_token = ENV.fetch('TRADERSPOST_TOKEN')
-end
+client = TradersPost::Client.new(ENV.fetch('TRADERSPOST_TOKEN'))
 
-strategies = TradersPost::StrategiesApi.new.strategies_list(owned: true)
+strategies = client.strategies.list(owned: true)
 
 strategies.data.each do |strategy|
   puts "#{strategy.id} #{strategy.name}"
@@ -46,9 +44,17 @@ end
 
 [`examples/quickstart.rb`](examples/quickstart.rb) is this snippet, and CI compiles it.
 
-## Generated client
+## The client
 
-This SDK is the code OpenAPI Generator writes from the API description, as it is: one class or module per tag of the API (`strategies`, `orders`, `connection-accounts`) with one method per operation. It does not retry, paginate or add an `Idempotency-Key` for you: send the header on a write you may repeat (see the API's idempotency rules) and pass `next_cursor` back as `cursor` to read the next page.
+`TradersPost::Client.new(token)` is the entry point (a `base_url:` keyword points it at another host). It has one reader per group of the API (`account`, `strategies`, `orders`, `connection_accounts`, ...) with one method per operation, named for what it does:
+
+```ruby
+account = client.account.get
+order = client.orders.create(...)
+enabled = client.strategies.enable('strategy-id', dry_run: true)
+```
+
+Requests and responses are the models of the gem (`TradersPost::StrategyList`, ...), and a failed call raises a `TradersPost::ApiError` (`code` is the HTTP status, `response_body` the `application/problem+json` body). The SDK does not retry, paginate or add an `Idempotency-Key` for you: send the header on a write you may repeat (see the API's idempotency rules) and pass `next_cursor` back as `cursor` to read the next page.
 
 ## Safe trading
 

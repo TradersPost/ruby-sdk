@@ -35,7 +35,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
       - run: gem install --no-document typhoeus
-      - run: ruby -I lib -e 'require "traderspost"; puts TradersPost::OrdersApi.new.class'
+      - run: ruby -I lib -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
       - name: Start the contract mock of the API
         run: |
           node contract/server.js 8089 &

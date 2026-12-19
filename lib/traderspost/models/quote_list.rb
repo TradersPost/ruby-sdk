@@ -15,7 +15,7 @@ require 'time'
 
 module TradersPost
   # The broker's own current quotes of many symbols, read live in one call. A symbol the broker has no quote for is listed in `missing` and the quotes it did return still come back, in the order asked. A symbol asked twice is quoted once.
-  class Quotes < ApiModelBase
+  class QuoteList < ApiModelBase
     # The quotes the broker returned, in the order the symbols were asked.
     attr_accessor :data
 
@@ -68,14 +68,14 @@ module TradersPost
     # @param [Hash] attributes Model attributes in the form of hash
     def initialize(attributes = {})
       if (!attributes.is_a?(Hash))
-        fail ArgumentError, "The input argument (attributes) must be a hash in `TradersPost::Quotes` initialize method"
+        fail ArgumentError, "The input argument (attributes) must be a hash in `TradersPost::QuoteList` initialize method"
       end
 
       # check to see if the attribute exists and convert string to symbol for hash key
       acceptable_attribute_map = self.class.acceptable_attribute_map
       attributes = attributes.each_with_object({}) { |(k, v), h|
         if (!acceptable_attribute_map.key?(k.to_sym))
-          fail ArgumentError, "`#{k}` is not a valid attribute in `TradersPost::Quotes`. Please check the name to make sure it's valid. List of attributes: " + acceptable_attribute_map.keys.inspect
+          fail ArgumentError, "`#{k}` is not a valid attribute in `TradersPost::QuoteList`. Please check the name to make sure it's valid. List of attributes: " + acceptable_attribute_map.keys.inspect
         end
         h[k.to_sym] = v
       }

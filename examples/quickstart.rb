@@ -1,10 +1,8 @@
 require 'traderspost'
 
-TradersPost.configure do |config|
-  config.access_token = ENV.fetch('TRADERSPOST_TOKEN')
-end
+client = TradersPost::Client.new(ENV.fetch('TRADERSPOST_TOKEN'))
 
-strategies = TradersPost::StrategiesApi.new.strategies_list(owned: true)
+strategies = client.strategies.list(owned: true)
 
 strategies.data.each do |strategy|
   puts "#{strategy.id} #{strategy.name}"

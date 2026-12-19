@@ -22,7 +22,7 @@ module TradersPost
     # Get the account
     # The account the credential was granted for.  Needs the `read:account` scope.
     # @param [Hash] opts the optional parameters
-    # @return [Account]
+    # @return [AccountDetails]
     def account_get(opts = {})
       data, _status_code, _headers = account_get_with_http_info(opts)
       data
@@ -31,7 +31,7 @@ module TradersPost
     # Get the account
     # The account the credential was granted for.  Needs the &#x60;read:account&#x60; scope.
     # @param [Hash] opts the optional parameters
-    # @return [Array<(Account, Integer, Hash)>] Account data, response status code and response headers
+    # @return [Array<(AccountDetails, Integer, Hash)>] AccountDetails data, response status code and response headers
     def account_get_with_http_info(opts = {})
       if @api_client.config.debugging
         @api_client.config.logger.debug 'Calling API: AccountApi.account_get ...'
@@ -54,7 +54,7 @@ module TradersPost
       post_body = opts[:debug_body]
 
       # return_type
-      return_type = opts[:debug_return_type] || 'Account'
+      return_type = opts[:debug_return_type] || 'AccountDetails'
 
       # auth_names
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
