@@ -19,255 +19,6 @@ module TradersPost
     def initialize(api_client = ApiClient.default)
       @api_client = api_client
     end
-    # Remove access to a strategy
-    # Removes up to 100 grants of access to the strategy, named by the ids `GET /v1/strategies/{id}/access` returns. The subscriptions those accounts have turned on to the strategy are turned off and each account is told; a dry run counts them. Removing access is always allowed. Ids that are not a grant of this strategy are reported in `not_found` and the others are removed; when none is, the call is a 404.  Needs the `write:config` scope.
-    # @param id [String] The id of the strategy.
-    # @param ids_input [IdsInput] 
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [StrategiesAccessDeleteManyOutcome]
-    def strategies_access_delete_many(id, ids_input, opts = {})
-      data, _status_code, _headers = strategies_access_delete_many_with_http_info(id, ids_input, opts)
-      data
-    end
-
-    # Remove access to a strategy
-    # Removes up to 100 grants of access to the strategy, named by the ids &#x60;GET /v1/strategies/{id}/access&#x60; returns. The subscriptions those accounts have turned on to the strategy are turned off and each account is told; a dry run counts them. Removing access is always allowed. Ids that are not a grant of this strategy are reported in &#x60;not_found&#x60; and the others are removed; when none is, the call is a 404.  Needs the &#x60;write:config&#x60; scope.
-    # @param id [String] The id of the strategy.
-    # @param ids_input [IdsInput] 
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(StrategiesAccessDeleteManyOutcome, Integer, Hash)>] StrategiesAccessDeleteManyOutcome data, response status code and response headers
-    def strategies_access_delete_many_with_http_info(id, ids_input, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_access_delete_many ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_access_delete_many"
-      end
-      # verify the required parameter 'ids_input' is set
-      if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.strategies_access_delete_many"
-      end
-      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_access_delete_many, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/strategies/{id}/access/delete'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      # HTTP header 'Content-Type'
-      content_type = @api_client.select_header_content_type(['application/json'])
-      if !content_type.nil?
-          header_params['Content-Type'] = content_type
-      end
-      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body] || @api_client.object_to_http_body(ids_input)
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'StrategiesAccessDeleteManyOutcome'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_access_delete_many",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_access_delete_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Give accounts access to a strategy
-    # Gives the accounts with these email addresses access to the strategy, as the app does: at most 25 addresses, each that has an account is given access and emailed, and the answer never says which do or already had access (a very long list of lookups is refused for a while with a 429). It needs Strategy Templates or Strategy Subscribing on the plan and a completed account setup to share with more people; a refusal says what is missing. Other accounts always run a shared strategy independently in their own accounts.  Needs the `write:config` scope.
-    # @param id [String] The id of the strategy.
-    # @param grant_strategy_access_input [GrantStrategyAccessInput] 
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [StrategiesAccessGrantOutcome]
-    def strategies_access_grant(id, grant_strategy_access_input, opts = {})
-      data, _status_code, _headers = strategies_access_grant_with_http_info(id, grant_strategy_access_input, opts)
-      data
-    end
-
-    # Give accounts access to a strategy
-    # Gives the accounts with these email addresses access to the strategy, as the app does: at most 25 addresses, each that has an account is given access and emailed, and the answer never says which do or already had access (a very long list of lookups is refused for a while with a 429). It needs Strategy Templates or Strategy Subscribing on the plan and a completed account setup to share with more people; a refusal says what is missing. Other accounts always run a shared strategy independently in their own accounts.  Needs the &#x60;write:config&#x60; scope.
-    # @param id [String] The id of the strategy.
-    # @param grant_strategy_access_input [GrantStrategyAccessInput] 
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(StrategiesAccessGrantOutcome, Integer, Hash)>] StrategiesAccessGrantOutcome data, response status code and response headers
-    def strategies_access_grant_with_http_info(id, grant_strategy_access_input, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_access_grant ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_access_grant"
-      end
-      # verify the required parameter 'grant_strategy_access_input' is set
-      if @api_client.config.client_side_validation && grant_strategy_access_input.nil?
-        fail ArgumentError, "Missing the required parameter 'grant_strategy_access_input' when calling StrategiesApi.strategies_access_grant"
-      end
-      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_access_grant, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/strategies/{id}/access'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      # HTTP header 'Content-Type'
-      content_type = @api_client.select_header_content_type(['application/json'])
-      if !content_type.nil?
-          header_params['Content-Type'] = content_type
-      end
-      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body] || @api_client.object_to_http_body(grant_strategy_access_input)
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'StrategiesAccessGrantOutcome'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_access_grant",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_access_grant\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # List the accounts that have access to a strategy
-    # The accounts given access to the strategy, newest first, each with the id of its grant to pass to `POST /v1/strategies/{id}/access/delete`. An account with access runs the strategy independently in its own accounts.  Needs the `read:trading` scope.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @option opts [Integer] :limit How many items one page holds. (default to 25)
-    # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
-    # @return [StrategyAccessList]
-    def strategies_access_list(id, opts = {})
-      data, _status_code, _headers = strategies_access_list_with_http_info(id, opts)
-      data
-    end
-
-    # List the accounts that have access to a strategy
-    # The accounts given access to the strategy, newest first, each with the id of its grant to pass to &#x60;POST /v1/strategies/{id}/access/delete&#x60;. An account with access runs the strategy independently in its own accounts.  Needs the &#x60;read:trading&#x60; scope.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @option opts [Integer] :limit How many items one page holds. (default to 25)
-    # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
-    # @return [Array<(StrategyAccessList, Integer, Hash)>] StrategyAccessList data, response status code and response headers
-    def strategies_access_list_with_http_info(id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_access_list ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_access_list"
-      end
-      if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.strategies_access_list, must be smaller than or equal to 100.'
-      end
-
-      if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.strategies_access_list, must be greater than or equal to 1.'
-      end
-
-      if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling StrategiesApi.strategies_access_list, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/strategies/{id}/access'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'limit'] = opts[:'limit'] if !opts[:'limit'].nil?
-      query_params[:'cursor'] = opts[:'cursor'] if !opts[:'cursor'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'StrategyAccessList'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_access_list",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_access_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
     # Create a strategy
     # Creates a strategy with its webhook. With `dry_run=true` it saves nothing and answers the strategy as it would be created (the same object the write answers, but its id, webhook and app_url are placeholders that do not exist: the real create makes new ones). Live trading is never implied: `allow_live_trading` is false unless you send true. It is only a setting and needs no live scope; connecting a live account to a subscription is what needs `write:trading:live`. Sending any of `allowed_sender`, `limit_to_ip_addresses`, `allow_any_ticker` or `tickers`, which decide which signals the webhook accepts, also needs the write:trading:paper scope, as changing them on an update does. There is no check against a duplicate: a create that runs twice makes two strategies. Send an Idempotency-Key when you may retry: a retry with it gets the first answer back, a refusal (a 4xx answer) does not use the key up, and any other failure keeps it, so the same key is refused with 409: list the strategies first, and only if it was not created send it again with a new key.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`.
     # @param create_strategy_input [CreateStrategyInput] 
@@ -275,8 +26,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [StrategiesCreatePreviewed]
-    def strategies_create(create_strategy_input, opts = {})
-      data, _status_code, _headers = strategies_create_with_http_info(create_strategy_input, opts)
+    def create_strategy(create_strategy_input, opts = {})
+      data, _status_code, _headers = create_strategy_with_http_info(create_strategy_input, opts)
       data
     end
 
@@ -287,16 +38,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(StrategiesCreatePreviewed, Integer, Hash)>] StrategiesCreatePreviewed data, response status code and response headers
-    def strategies_create_with_http_info(create_strategy_input, opts = {})
+    def create_strategy_with_http_info(create_strategy_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_create ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.create_strategy ...'
       end
       # verify the required parameter 'create_strategy_input' is set
       if @api_client.config.client_side_validation && create_strategy_input.nil?
-        fail ArgumentError, "Missing the required parameter 'create_strategy_input' when calling StrategiesApi.strategies_create"
+        fail ArgumentError, "Missing the required parameter 'create_strategy_input' when calling StrategiesApi.create_strategy"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_create, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.create_strategy, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -330,7 +81,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_create",
+        :operation => :"StrategiesApi.create_strategy",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -341,80 +92,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_create\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Delete a strategy
-    # Deletes the strategy and the subscriptions that go with it. This cannot be undone. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [StrategiesDeleteOutcome]
-    def strategies_delete(id, opts = {})
-      data, _status_code, _headers = strategies_delete_with_http_info(id, opts)
-      data
-    end
-
-    # Delete a strategy
-    # Deletes the strategy and the subscriptions that go with it. This cannot be undone. Needs &#x60;write:config&#x60; and the trading write scope of each side its subscriptions trade in (&#x60;write:trading:live&#x60; for live ones, &#x60;write:trading:paper&#x60; for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (&#x60;POST /v1/connections/lock&#x60; or &#x60;POST /v1/connection-accounts/lock&#x60;): a lock blocks new entries until a time and lets exits through. For the rest of the day send &#x60;duration&#x60; &#x60;session&#x60; (until 5pm Eastern), because a lock with no &#x60;duration&#x60; or &#x60;until&#x60; lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with &#x60;GET /v1/connection-accounts/{id}/orders&#x60; and cancel each open entry order with &#x60;DELETE /v1/connection-accounts/{id}/orders/{order_id}&#x60;. Do not use &#x60;DELETE /v1/connection-accounts/{id}/orders&#x60; for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(StrategiesDeleteOutcome, Integer, Hash)>] StrategiesDeleteOutcome data, response status code and response headers
-    def strategies_delete_with_http_info(id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_delete ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_delete"
-      end
-      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_delete, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/strategies/{id}'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'StrategiesDeleteOutcome'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_delete",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_delete\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#create_strategy\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -426,8 +104,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [StrategiesDeleteManyOutcome]
-    def strategies_delete_many(ids_input, opts = {})
-      data, _status_code, _headers = strategies_delete_many_with_http_info(ids_input, opts)
+    def delete_strategies(ids_input, opts = {})
+      data, _status_code, _headers = delete_strategies_with_http_info(ids_input, opts)
       data
     end
 
@@ -438,16 +116,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(StrategiesDeleteManyOutcome, Integer, Hash)>] StrategiesDeleteManyOutcome data, response status code and response headers
-    def strategies_delete_many_with_http_info(ids_input, opts = {})
+    def delete_strategies_with_http_info(ids_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_delete_many ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.delete_strategies ...'
       end
       # verify the required parameter 'ids_input' is set
       if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.strategies_delete_many"
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.delete_strategies"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_delete_many, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.delete_strategies, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -481,7 +159,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_delete_many",
+        :operation => :"StrategiesApi.delete_strategies",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -492,44 +170,44 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_delete_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#delete_strategies\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
 
-    # Disable a strategy
-    # Turns the strategy off. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
+    # Delete a strategy
+    # Deletes the strategy and the subscriptions that go with it. This cannot be undone. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
     # @param id [String] The id of the strategy.
     # @param [Hash] opts the optional parameters
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [StrategiesDisableOutcome]
-    def strategies_disable(id, opts = {})
-      data, _status_code, _headers = strategies_disable_with_http_info(id, opts)
+    # @return [StrategiesDeleteOutcome]
+    def delete_strategy(id, opts = {})
+      data, _status_code, _headers = delete_strategy_with_http_info(id, opts)
       data
     end
 
-    # Disable a strategy
-    # Turns the strategy off. Needs &#x60;write:config&#x60; and the trading write scope of each side its subscriptions trade in (&#x60;write:trading:live&#x60; for live ones, &#x60;write:trading:paper&#x60; for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (&#x60;POST /v1/connections/lock&#x60; or &#x60;POST /v1/connection-accounts/lock&#x60;): a lock blocks new entries until a time and lets exits through. For the rest of the day send &#x60;duration&#x60; &#x60;session&#x60; (until 5pm Eastern), because a lock with no &#x60;duration&#x60; or &#x60;until&#x60; lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with &#x60;GET /v1/connection-accounts/{id}/orders&#x60; and cancel each open entry order with &#x60;DELETE /v1/connection-accounts/{id}/orders/{order_id}&#x60;. Do not use &#x60;DELETE /v1/connection-accounts/{id}/orders&#x60; for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
+    # Delete a strategy
+    # Deletes the strategy and the subscriptions that go with it. This cannot be undone. Needs &#x60;write:config&#x60; and the trading write scope of each side its subscriptions trade in (&#x60;write:trading:live&#x60; for live ones, &#x60;write:trading:paper&#x60; for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (&#x60;POST /v1/connections/lock&#x60; or &#x60;POST /v1/connection-accounts/lock&#x60;): a lock blocks new entries until a time and lets exits through. For the rest of the day send &#x60;duration&#x60; &#x60;session&#x60; (until 5pm Eastern), because a lock with no &#x60;duration&#x60; or &#x60;until&#x60; lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with &#x60;GET /v1/connection-accounts/{id}/orders&#x60; and cancel each open entry order with &#x60;DELETE /v1/connection-accounts/{id}/orders/{order_id}&#x60;. Do not use &#x60;DELETE /v1/connection-accounts/{id}/orders&#x60; for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
     # @param id [String] The id of the strategy.
     # @param [Hash] opts the optional parameters
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(StrategiesDisableOutcome, Integer, Hash)>] StrategiesDisableOutcome data, response status code and response headers
-    def strategies_disable_with_http_info(id, opts = {})
+    # @return [Array<(StrategiesDeleteOutcome, Integer, Hash)>] StrategiesDeleteOutcome data, response status code and response headers
+    def delete_strategy_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_disable ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.delete_strategy ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_disable"
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.delete_strategy"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_disable, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.delete_strategy, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
-      local_var_path = '/v1/strategies/{id}/disable'.sub('{id}', CGI.escape(id.to_s))
+      local_var_path = '/v1/strategies/{id}'.sub('{id}', CGI.escape(id.to_s))
 
       # query parameters
       query_params = opts[:query_params] || {}
@@ -548,13 +226,97 @@ module TradersPost
       post_body = opts[:debug_body]
 
       # return_type
-      return_type = opts[:debug_return_type] || 'StrategiesDisableOutcome'
+      return_type = opts[:debug_return_type] || 'StrategiesDeleteOutcome'
 
       # auth_names
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_disable",
+        :operation => :"StrategiesApi.delete_strategy",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: StrategiesApi#delete_strategy\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Remove access to a strategy
+    # Removes up to 100 grants of access to the strategy, named by the ids `GET /v1/strategies/{id}/access` returns. The subscriptions those accounts have turned on to the strategy are turned off and each account is told; a dry run counts them. Removing access is always allowed. Ids that are not a grant of this strategy are reported in `not_found` and the others are removed; when none is, the call is a 404.  Needs the `write:config` scope.
+    # @param id [String] The id of the strategy.
+    # @param ids_input [IdsInput] 
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [StrategiesAccessDeleteManyOutcome]
+    def delete_strategy_accesses(id, ids_input, opts = {})
+      data, _status_code, _headers = delete_strategy_accesses_with_http_info(id, ids_input, opts)
+      data
+    end
+
+    # Remove access to a strategy
+    # Removes up to 100 grants of access to the strategy, named by the ids &#x60;GET /v1/strategies/{id}/access&#x60; returns. The subscriptions those accounts have turned on to the strategy are turned off and each account is told; a dry run counts them. Removing access is always allowed. Ids that are not a grant of this strategy are reported in &#x60;not_found&#x60; and the others are removed; when none is, the call is a 404.  Needs the &#x60;write:config&#x60; scope.
+    # @param id [String] The id of the strategy.
+    # @param ids_input [IdsInput] 
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [Array<(StrategiesAccessDeleteManyOutcome, Integer, Hash)>] StrategiesAccessDeleteManyOutcome data, response status code and response headers
+    def delete_strategy_accesses_with_http_info(id, ids_input, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.delete_strategy_accesses ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.delete_strategy_accesses"
+      end
+      # verify the required parameter 'ids_input' is set
+      if @api_client.config.client_side_validation && ids_input.nil?
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.delete_strategy_accesses"
+      end
+      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.delete_strategy_accesses, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/strategies/{id}/access/delete'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      # HTTP header 'Content-Type'
+      content_type = @api_client.select_header_content_type(['application/json'])
+      if !content_type.nil?
+          header_params['Content-Type'] = content_type
+      end
+      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body] || @api_client.object_to_http_body(ids_input)
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'StrategiesAccessDeleteManyOutcome'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"StrategiesApi.delete_strategy_accesses",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -565,7 +327,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_disable\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#delete_strategy_accesses\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -577,8 +339,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [StrategiesDisableManyOutcome]
-    def strategies_disable_many(ids_input, opts = {})
-      data, _status_code, _headers = strategies_disable_many_with_http_info(ids_input, opts)
+    def disable_strategies(ids_input, opts = {})
+      data, _status_code, _headers = disable_strategies_with_http_info(ids_input, opts)
       data
     end
 
@@ -589,16 +351,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(StrategiesDisableManyOutcome, Integer, Hash)>] StrategiesDisableManyOutcome data, response status code and response headers
-    def strategies_disable_many_with_http_info(ids_input, opts = {})
+    def disable_strategies_with_http_info(ids_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_disable_many ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.disable_strategies ...'
       end
       # verify the required parameter 'ids_input' is set
       if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.strategies_disable_many"
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.disable_strategies"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_disable_many, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.disable_strategies, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -632,7 +394,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_disable_many",
+        :operation => :"StrategiesApi.disable_strategies",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -643,44 +405,44 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_disable_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#disable_strategies\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
 
-    # Enable a strategy
-    # Turns the strategy on. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
+    # Disable a strategy
+    # Turns the strategy off. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
     # @param id [String] The id of the strategy.
     # @param [Hash] opts the optional parameters
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [StrategiesEnableOutcome]
-    def strategies_enable(id, opts = {})
-      data, _status_code, _headers = strategies_enable_with_http_info(id, opts)
+    # @return [StrategiesDisableOutcome]
+    def disable_strategy(id, opts = {})
+      data, _status_code, _headers = disable_strategy_with_http_info(id, opts)
       data
     end
 
-    # Enable a strategy
-    # Turns the strategy on. Needs &#x60;write:config&#x60; and the trading write scope of each side its subscriptions trade in (&#x60;write:trading:live&#x60; for live ones, &#x60;write:trading:paper&#x60; for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
+    # Disable a strategy
+    # Turns the strategy off. Needs &#x60;write:config&#x60; and the trading write scope of each side its subscriptions trade in (&#x60;write:trading:live&#x60; for live ones, &#x60;write:trading:paper&#x60; for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (&#x60;POST /v1/connections/lock&#x60; or &#x60;POST /v1/connection-accounts/lock&#x60;): a lock blocks new entries until a time and lets exits through. For the rest of the day send &#x60;duration&#x60; &#x60;session&#x60; (until 5pm Eastern), because a lock with no &#x60;duration&#x60; or &#x60;until&#x60; lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with &#x60;GET /v1/connection-accounts/{id}/orders&#x60; and cancel each open entry order with &#x60;DELETE /v1/connection-accounts/{id}/orders/{order_id}&#x60;. Do not use &#x60;DELETE /v1/connection-accounts/{id}/orders&#x60; for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
     # @param id [String] The id of the strategy.
     # @param [Hash] opts the optional parameters
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(StrategiesEnableOutcome, Integer, Hash)>] StrategiesEnableOutcome data, response status code and response headers
-    def strategies_enable_with_http_info(id, opts = {})
+    # @return [Array<(StrategiesDisableOutcome, Integer, Hash)>] StrategiesDisableOutcome data, response status code and response headers
+    def disable_strategy_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_enable ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.disable_strategy ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_enable"
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.disable_strategy"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_enable, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.disable_strategy, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
-      local_var_path = '/v1/strategies/{id}/enable'.sub('{id}', CGI.escape(id.to_s))
+      local_var_path = '/v1/strategies/{id}/disable'.sub('{id}', CGI.escape(id.to_s))
 
       # query parameters
       query_params = opts[:query_params] || {}
@@ -699,13 +461,13 @@ module TradersPost
       post_body = opts[:debug_body]
 
       # return_type
-      return_type = opts[:debug_return_type] || 'StrategiesEnableOutcome'
+      return_type = opts[:debug_return_type] || 'StrategiesDisableOutcome'
 
       # auth_names
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_enable",
+        :operation => :"StrategiesApi.disable_strategy",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -716,7 +478,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_enable\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#disable_strategy\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -728,8 +490,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [StrategiesEnableManyOutcome]
-    def strategies_enable_many(ids_input, opts = {})
-      data, _status_code, _headers = strategies_enable_many_with_http_info(ids_input, opts)
+    def enable_strategies(ids_input, opts = {})
+      data, _status_code, _headers = enable_strategies_with_http_info(ids_input, opts)
       data
     end
 
@@ -740,16 +502,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(StrategiesEnableManyOutcome, Integer, Hash)>] StrategiesEnableManyOutcome data, response status code and response headers
-    def strategies_enable_many_with_http_info(ids_input, opts = {})
+    def enable_strategies_with_http_info(ids_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_enable_many ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.enable_strategies ...'
       end
       # verify the required parameter 'ids_input' is set
       if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.strategies_enable_many"
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling StrategiesApi.enable_strategies"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_enable_many, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.enable_strategies, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -783,7 +545,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_enable_many",
+        :operation => :"StrategiesApi.enable_strategies",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -794,7 +556,80 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_enable_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#enable_strategies\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Enable a strategy
+    # Turns the strategy on. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [StrategiesEnableOutcome]
+    def enable_strategy(id, opts = {})
+      data, _status_code, _headers = enable_strategy_with_http_info(id, opts)
+      data
+    end
+
+    # Enable a strategy
+    # Turns the strategy on. Needs &#x60;write:config&#x60; and the trading write scope of each side its subscriptions trade in (&#x60;write:trading:live&#x60; for live ones, &#x60;write:trading:paper&#x60; for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [Array<(StrategiesEnableOutcome, Integer, Hash)>] StrategiesEnableOutcome data, response status code and response headers
+    def enable_strategy_with_http_info(id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.enable_strategy ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.enable_strategy"
+      end
+      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.enable_strategy, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/strategies/{id}/enable'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'StrategiesEnableOutcome'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"StrategiesApi.enable_strategy",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: StrategiesApi#enable_strategy\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -804,8 +639,8 @@ module TradersPost
     # @param id [String] The id of the strategy.
     # @param [Hash] opts the optional parameters
     # @return [Strategy]
-    def strategies_get(id, opts = {})
-      data, _status_code, _headers = strategies_get_with_http_info(id, opts)
+    def get_strategy(id, opts = {})
+      data, _status_code, _headers = get_strategy_with_http_info(id, opts)
       data
     end
 
@@ -814,13 +649,13 @@ module TradersPost
     # @param id [String] The id of the strategy.
     # @param [Hash] opts the optional parameters
     # @return [Array<(Strategy, Integer, Hash)>] Strategy data, response status code and response headers
-    def strategies_get_with_http_info(id, opts = {})
+    def get_strategy_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_get ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.get_strategy ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.get_strategy"
       end
       # resource path
       local_var_path = '/v1/strategies/{id}'.sub('{id}', CGI.escape(id.to_s))
@@ -846,7 +681,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_get",
+        :operation => :"StrategiesApi.get_strategy",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -857,7 +692,154 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#get_strategy\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Get a strategy webhook address
+    # The address signals are sent to for the strategy: anyone who has it can send the strategy a signal without a credential, so it is a secret, and reading it needs what sending a signal needs. It needs the `write:config` scope and the trading write scope of every side the strategy trades on, as `POST /v1/signals` does: `write:trading:live` for a strategy with live subscriptions, `write:trading:paper` for one with paper subscriptions that submit by themselves, and `write:trading:paper` at least when it has none. It is never part of the strategy itself. Keep it out of logs and shared documents; `POST /v1/strategies/{id}/rotate-webhook` replaces it with a new one and stops the old one working.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @return [WebhookUrl]
+    def get_strategy_webhook(id, opts = {})
+      data, _status_code, _headers = get_strategy_webhook_with_http_info(id, opts)
+      data
+    end
+
+    # Get a strategy webhook address
+    # The address signals are sent to for the strategy: anyone who has it can send the strategy a signal without a credential, so it is a secret, and reading it needs what sending a signal needs. It needs the &#x60;write:config&#x60; scope and the trading write scope of every side the strategy trades on, as &#x60;POST /v1/signals&#x60; does: &#x60;write:trading:live&#x60; for a strategy with live subscriptions, &#x60;write:trading:paper&#x60; for one with paper subscriptions that submit by themselves, and &#x60;write:trading:paper&#x60; at least when it has none. It is never part of the strategy itself. Keep it out of logs and shared documents; &#x60;POST /v1/strategies/{id}/rotate-webhook&#x60; replaces it with a new one and stops the old one working.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @return [Array<(WebhookUrl, Integer, Hash)>] WebhookUrl data, response status code and response headers
+    def get_strategy_webhook_with_http_info(id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.get_strategy_webhook ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.get_strategy_webhook"
+      end
+      # resource path
+      local_var_path = '/v1/strategies/{id}/webhook'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'WebhookUrl'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"StrategiesApi.get_strategy_webhook",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: StrategiesApi#get_strategy_webhook\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Give accounts access to a strategy
+    # Gives the accounts with these email addresses access to the strategy, as the app does: at most 25 addresses, each that has an account is given access and emailed, and the answer never says which do or already had access (a very long list of lookups is refused for a while with a 429). It needs Strategy Templates or Strategy Subscribing on the plan and a completed account setup to share with more people; a refusal says what is missing. Other accounts always run a shared strategy independently in their own accounts.  Needs the `write:config` scope.
+    # @param id [String] The id of the strategy.
+    # @param grant_strategy_access_input [GrantStrategyAccessInput] 
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [StrategiesAccessGrantOutcome]
+    def grant_strategy_access(id, grant_strategy_access_input, opts = {})
+      data, _status_code, _headers = grant_strategy_access_with_http_info(id, grant_strategy_access_input, opts)
+      data
+    end
+
+    # Give accounts access to a strategy
+    # Gives the accounts with these email addresses access to the strategy, as the app does: at most 25 addresses, each that has an account is given access and emailed, and the answer never says which do or already had access (a very long list of lookups is refused for a while with a 429). It needs Strategy Templates or Strategy Subscribing on the plan and a completed account setup to share with more people; a refusal says what is missing. Other accounts always run a shared strategy independently in their own accounts.  Needs the &#x60;write:config&#x60; scope.
+    # @param id [String] The id of the strategy.
+    # @param grant_strategy_access_input [GrantStrategyAccessInput] 
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [Array<(StrategiesAccessGrantOutcome, Integer, Hash)>] StrategiesAccessGrantOutcome data, response status code and response headers
+    def grant_strategy_access_with_http_info(id, grant_strategy_access_input, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.grant_strategy_access ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.grant_strategy_access"
+      end
+      # verify the required parameter 'grant_strategy_access_input' is set
+      if @api_client.config.client_side_validation && grant_strategy_access_input.nil?
+        fail ArgumentError, "Missing the required parameter 'grant_strategy_access_input' when calling StrategiesApi.grant_strategy_access"
+      end
+      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.grant_strategy_access, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/strategies/{id}/access'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      # HTTP header 'Content-Type'
+      content_type = @api_client.select_header_content_type(['application/json'])
+      if !content_type.nil?
+          header_params['Content-Type'] = content_type
+      end
+      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body] || @api_client.object_to_http_body(grant_strategy_access_input)
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'StrategiesAccessGrantOutcome'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"StrategiesApi.grant_strategy_access",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: StrategiesApi#grant_strategy_access\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -878,8 +860,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [StrategyList]
-    def strategies_list(opts = {})
-      data, _status_code, _headers = strategies_list_with_http_info(opts)
+    def list_strategies(opts = {})
+      data, _status_code, _headers = list_strategies_with_http_info(opts)
       data
     end
 
@@ -899,31 +881,31 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(StrategyList, Integer, Hash)>] StrategyList data, response status code and response headers
-    def strategies_list_with_http_info(opts = {})
+    def list_strategies_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_list ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.list_strategies ...'
       end
       if @api_client.config.client_side_validation && !opts[:'name'].nil? && opts[:'name'].to_s.length > 100
-        fail ArgumentError, 'invalid value for "opts[:"name"]" when calling StrategiesApi.strategies_list, the character length must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"name"]" when calling StrategiesApi.list_strategies, the character length must be smaller than or equal to 100.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'name'].nil? && opts[:'name'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"name\"]' when calling StrategiesApi.strategies_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"name\"]' when calling StrategiesApi.list_strategies, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'].to_s.length > 64
-        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling StrategiesApi.strategies_list, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling StrategiesApi.list_strategies, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling StrategiesApi.strategies_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling StrategiesApi.list_strategies, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'webhook_id'].nil? && opts[:'webhook_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"webhook_id\"]' when calling StrategiesApi.strategies_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"webhook_id\"]' when calling StrategiesApi.list_strategies, must conform to the pattern #{pattern}."
       end
 
       allowable_values = ["private", "unlisted"]
@@ -931,24 +913,24 @@ module TradersPost
         fail ArgumentError, "invalid value for \"visibility\", must be one of #{allowable_values}"
       end
       if @api_client.config.client_side_validation && !opts[:'fields'].nil? && opts[:'fields'].to_s.length > 1000
-        fail ArgumentError, 'invalid value for "opts[:"fields"]" when calling StrategiesApi.strategies_list, the character length must be smaller than or equal to 1000.'
+        fail ArgumentError, 'invalid value for "opts[:"fields"]" when calling StrategiesApi.list_strategies, the character length must be smaller than or equal to 1000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'fields'].nil? && opts[:'fields'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"fields\"]' when calling StrategiesApi.strategies_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"fields\"]' when calling StrategiesApi.list_strategies, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.strategies_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.list_strategies, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.strategies_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.list_strategies, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling StrategiesApi.strategies_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling StrategiesApi.list_strategies, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -987,7 +969,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_list",
+        :operation => :"StrategiesApi.list_strategies",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -998,7 +980,161 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#list_strategies\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # List the accounts that have access to a strategy
+    # The accounts given access to the strategy, newest first, each with the id of its grant to pass to `POST /v1/strategies/{id}/access/delete`. An account with access runs the strategy independently in its own accounts.  Needs the `read:trading` scope.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @option opts [Integer] :limit How many items one page holds. (default to 25)
+    # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
+    # @return [StrategyAccessList]
+    def list_strategy_access(id, opts = {})
+      data, _status_code, _headers = list_strategy_access_with_http_info(id, opts)
+      data
+    end
+
+    # List the accounts that have access to a strategy
+    # The accounts given access to the strategy, newest first, each with the id of its grant to pass to &#x60;POST /v1/strategies/{id}/access/delete&#x60;. An account with access runs the strategy independently in its own accounts.  Needs the &#x60;read:trading&#x60; scope.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @option opts [Integer] :limit How many items one page holds. (default to 25)
+    # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
+    # @return [Array<(StrategyAccessList, Integer, Hash)>] StrategyAccessList data, response status code and response headers
+    def list_strategy_access_with_http_info(id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.list_strategy_access ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.list_strategy_access"
+      end
+      if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.list_strategy_access, must be smaller than or equal to 100.'
+      end
+
+      if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling StrategiesApi.list_strategy_access, must be greater than or equal to 1.'
+      end
+
+      if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling StrategiesApi.list_strategy_access, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/strategies/{id}/access'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'limit'] = opts[:'limit'] if !opts[:'limit'].nil?
+      query_params[:'cursor'] = opts[:'cursor'] if !opts[:'cursor'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'StrategyAccessList'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"StrategiesApi.list_strategy_access",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: StrategiesApi#list_strategy_access\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Rotate a strategy webhook address
+    # Gives the strategy a new webhook address and stops the old one working. The new address is in the answer, and it is also what `GET /v1/strategies/{id}/webhook` returns from now on. It is a secret: anyone who has it can send the strategy a signal without a credential, so rotating it needs what reading it needs: the `write:config` scope and the trading write scope of every side the strategy trades on, as `POST /v1/signals` does (`write:trading:paper` at least). With `dry_run=true` it rotates nothing and needs the same scopes.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [StrategiesWebhookRotateOutcome]
+    def rotate_strategy_webhook(id, opts = {})
+      data, _status_code, _headers = rotate_strategy_webhook_with_http_info(id, opts)
+      data
+    end
+
+    # Rotate a strategy webhook address
+    # Gives the strategy a new webhook address and stops the old one working. The new address is in the answer, and it is also what &#x60;GET /v1/strategies/{id}/webhook&#x60; returns from now on. It is a secret: anyone who has it can send the strategy a signal without a credential, so rotating it needs what reading it needs: the &#x60;write:config&#x60; scope and the trading write scope of every side the strategy trades on, as &#x60;POST /v1/signals&#x60; does (&#x60;write:trading:paper&#x60; at least). With &#x60;dry_run&#x3D;true&#x60; it rotates nothing and needs the same scopes.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
+    # @param id [String] The id of the strategy.
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [Array<(StrategiesWebhookRotateOutcome, Integer, Hash)>] StrategiesWebhookRotateOutcome data, response status code and response headers
+    def rotate_strategy_webhook_with_http_info(id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.rotate_strategy_webhook ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.rotate_strategy_webhook"
+      end
+      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.rotate_strategy_webhook, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/strategies/{id}/rotate-webhook'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'StrategiesWebhookRotateOutcome'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"StrategiesApi.rotate_strategy_webhook",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: StrategiesApi#rotate_strategy_webhook\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -1011,8 +1147,8 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [UpdateStrategyInput] :update_strategy_input 
     # @return [StrategiesUpdateOutcome]
-    def strategies_update(id, opts = {})
-      data, _status_code, _headers = strategies_update_with_http_info(id, opts)
+    def update_strategy(id, opts = {})
+      data, _status_code, _headers = update_strategy_with_http_info(id, opts)
       data
     end
 
@@ -1024,16 +1160,16 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [UpdateStrategyInput] :update_strategy_input 
     # @return [Array<(StrategiesUpdateOutcome, Integer, Hash)>] StrategiesUpdateOutcome data, response status code and response headers
-    def strategies_update_with_http_info(id, opts = {})
+    def update_strategy_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_update ...'
+        @api_client.config.logger.debug 'Calling API: StrategiesApi.update_strategy ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_update"
+        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.update_strategy"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_update, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.update_strategy, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -1067,7 +1203,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_update",
+        :operation => :"StrategiesApi.update_strategy",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -1078,143 +1214,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:PATCH, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_update\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Get a strategy webhook address
-    # The address signals are sent to for the strategy: anyone who has it can send the strategy a signal without a credential, so it is a secret, and reading it needs what sending a signal needs. It needs the `write:config` scope and the trading write scope of every side the strategy trades on, as `POST /v1/signals` does: `write:trading:live` for a strategy with live subscriptions, `write:trading:paper` for one with paper subscriptions that submit by themselves, and `write:trading:paper` at least when it has none. It is never part of the strategy itself. Keep it out of logs and shared documents; `POST /v1/strategies/{id}/rotate-webhook` replaces it with a new one and stops the old one working.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @return [WebhookUrl]
-    def strategies_webhook_get(id, opts = {})
-      data, _status_code, _headers = strategies_webhook_get_with_http_info(id, opts)
-      data
-    end
-
-    # Get a strategy webhook address
-    # The address signals are sent to for the strategy: anyone who has it can send the strategy a signal without a credential, so it is a secret, and reading it needs what sending a signal needs. It needs the &#x60;write:config&#x60; scope and the trading write scope of every side the strategy trades on, as &#x60;POST /v1/signals&#x60; does: &#x60;write:trading:live&#x60; for a strategy with live subscriptions, &#x60;write:trading:paper&#x60; for one with paper subscriptions that submit by themselves, and &#x60;write:trading:paper&#x60; at least when it has none. It is never part of the strategy itself. Keep it out of logs and shared documents; &#x60;POST /v1/strategies/{id}/rotate-webhook&#x60; replaces it with a new one and stops the old one working.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @return [Array<(WebhookUrl, Integer, Hash)>] WebhookUrl data, response status code and response headers
-    def strategies_webhook_get_with_http_info(id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_webhook_get ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_webhook_get"
-      end
-      # resource path
-      local_var_path = '/v1/strategies/{id}/webhook'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'WebhookUrl'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_webhook_get",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_webhook_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Rotate a strategy webhook address
-    # Gives the strategy a new webhook address and stops the old one working. The new address is in the answer, and it is also what `GET /v1/strategies/{id}/webhook` returns from now on. It is a secret: anyone who has it can send the strategy a signal without a credential, so rotating it needs what reading it needs: the `write:config` scope and the trading write scope of every side the strategy trades on, as `POST /v1/signals` does (`write:trading:paper` at least). With `dry_run=true` it rotates nothing and needs the same scopes.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [StrategiesWebhookRotateOutcome]
-    def strategies_webhook_rotate(id, opts = {})
-      data, _status_code, _headers = strategies_webhook_rotate_with_http_info(id, opts)
-      data
-    end
-
-    # Rotate a strategy webhook address
-    # Gives the strategy a new webhook address and stops the old one working. The new address is in the answer, and it is also what &#x60;GET /v1/strategies/{id}/webhook&#x60; returns from now on. It is a secret: anyone who has it can send the strategy a signal without a credential, so rotating it needs what reading it needs: the &#x60;write:config&#x60; scope and the trading write scope of every side the strategy trades on, as &#x60;POST /v1/signals&#x60; does (&#x60;write:trading:paper&#x60; at least). With &#x60;dry_run&#x3D;true&#x60; it rotates nothing and needs the same scopes.  Needs the &#x60;write:config&#x60; scope.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;; &#x60;write:trading:paper&#x60; and &#x60;write:trading:live&#x60;.
-    # @param id [String] The id of the strategy.
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(StrategiesWebhookRotateOutcome, Integer, Hash)>] StrategiesWebhookRotateOutcome data, response status code and response headers
-    def strategies_webhook_rotate_with_http_info(id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StrategiesApi.strategies_webhook_rotate ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling StrategiesApi.strategies_webhook_rotate"
-      end
-      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling StrategiesApi.strategies_webhook_rotate, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/strategies/{id}/rotate-webhook'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'StrategiesWebhookRotateOutcome'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"StrategiesApi.strategies_webhook_rotate",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StrategiesApi#strategies_webhook_rotate\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StrategiesApi#update_strategy\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

@@ -24,8 +24,8 @@ module TradersPost
     # @param build_signal_input [BuildSignalInput] 
     # @param [Hash] opts the optional parameters
     # @return [SignalBuild]
-    def signals_build(build_signal_input, opts = {})
-      data, _status_code, _headers = signals_build_with_http_info(build_signal_input, opts)
+    def build_signal(build_signal_input, opts = {})
+      data, _status_code, _headers = build_signal_with_http_info(build_signal_input, opts)
       data
     end
 
@@ -34,13 +34,13 @@ module TradersPost
     # @param build_signal_input [BuildSignalInput] 
     # @param [Hash] opts the optional parameters
     # @return [Array<(SignalBuild, Integer, Hash)>] SignalBuild data, response status code and response headers
-    def signals_build_with_http_info(build_signal_input, opts = {})
+    def build_signal_with_http_info(build_signal_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SignalsApi.signals_build ...'
+        @api_client.config.logger.debug 'Calling API: SignalsApi.build_signal ...'
       end
       # verify the required parameter 'build_signal_input' is set
       if @api_client.config.client_side_validation && build_signal_input.nil?
-        fail ArgumentError, "Missing the required parameter 'build_signal_input' when calling SignalsApi.signals_build"
+        fail ArgumentError, "Missing the required parameter 'build_signal_input' when calling SignalsApi.build_signal"
       end
       # resource path
       local_var_path = '/v1/signals/build'
@@ -71,7 +71,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SignalsApi.signals_build",
+        :operation => :"SignalsApi.build_signal",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -82,7 +82,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SignalsApi#signals_build\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SignalsApi#build_signal\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -92,8 +92,8 @@ module TradersPost
     # @param id [String] The id of the signal.
     # @param [Hash] opts the optional parameters
     # @return [Signal]
-    def signals_get(id, opts = {})
-      data, _status_code, _headers = signals_get_with_http_info(id, opts)
+    def get_signal(id, opts = {})
+      data, _status_code, _headers = get_signal_with_http_info(id, opts)
       data
     end
 
@@ -102,13 +102,13 @@ module TradersPost
     # @param id [String] The id of the signal.
     # @param [Hash] opts the optional parameters
     # @return [Array<(Signal, Integer, Hash)>] Signal data, response status code and response headers
-    def signals_get_with_http_info(id, opts = {})
+    def get_signal_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SignalsApi.signals_get ...'
+        @api_client.config.logger.debug 'Calling API: SignalsApi.get_signal ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SignalsApi.signals_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling SignalsApi.get_signal"
       end
       # resource path
       local_var_path = '/v1/signals/{id}'.sub('{id}', CGI.escape(id.to_s))
@@ -134,7 +134,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SignalsApi.signals_get",
+        :operation => :"SignalsApi.get_signal",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -145,7 +145,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SignalsApi#signals_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SignalsApi#get_signal\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -164,8 +164,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [SignalList]
-    def signals_list(opts = {})
-      data, _status_code, _headers = signals_list_with_http_info(opts)
+    def list_signals(opts = {})
+      data, _status_code, _headers = list_signals_with_http_info(opts)
       data
     end
 
@@ -183,27 +183,27 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(SignalList, Integer, Hash)>] SignalList data, response status code and response headers
-    def signals_list_with_http_info(opts = {})
+    def list_signals_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SignalsApi.signals_list ...'
+        @api_client.config.logger.debug 'Calling API: SignalsApi.list_signals ...'
       end
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'strategy_id'].nil? && opts[:'strategy_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"strategy_id\"]' when calling SignalsApi.signals_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"strategy_id\"]' when calling SignalsApi.list_signals, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'webhook_id'].nil? && opts[:'webhook_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"webhook_id\"]' when calling SignalsApi.signals_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"webhook_id\"]' when calling SignalsApi.list_signals, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'].to_s.length > 64
-        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling SignalsApi.signals_list, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling SignalsApi.list_signals, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling SignalsApi.signals_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling SignalsApi.list_signals, must conform to the pattern #{pattern}."
       end
 
       allowable_values = ["success", "failed"]
@@ -211,33 +211,33 @@ module TradersPost
         fail ArgumentError, "invalid value for \"status\", must be one of #{allowable_values}"
       end
       if @api_client.config.client_side_validation && !opts[:'start'].nil? && opts[:'start'].to_s.length > 40
-        fail ArgumentError, 'invalid value for "opts[:"start"]" when calling SignalsApi.signals_list, the character length must be smaller than or equal to 40.'
+        fail ArgumentError, 'invalid value for "opts[:"start"]" when calling SignalsApi.list_signals, the character length must be smaller than or equal to 40.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'start'].nil? && opts[:'start'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"start\"]' when calling SignalsApi.signals_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"start\"]' when calling SignalsApi.list_signals, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'_end'].nil? && opts[:'_end'].to_s.length > 40
-        fail ArgumentError, 'invalid value for "opts[:"_end"]" when calling SignalsApi.signals_list, the character length must be smaller than or equal to 40.'
+        fail ArgumentError, 'invalid value for "opts[:"_end"]" when calling SignalsApi.list_signals, the character length must be smaller than or equal to 40.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'_end'].nil? && opts[:'_end'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"_end\"]' when calling SignalsApi.signals_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"_end\"]' when calling SignalsApi.list_signals, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SignalsApi.signals_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SignalsApi.list_signals, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SignalsApi.signals_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SignalsApi.list_signals, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling SignalsApi.signals_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling SignalsApi.list_signals, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -274,7 +274,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SignalsApi.signals_list",
+        :operation => :"SignalsApi.list_signals",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -285,7 +285,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SignalsApi#signals_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SignalsApi#list_signals\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -297,8 +297,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SignalsSubmitPreviewed]
-    def signals_submit(submit_signal_input, opts = {})
-      data, _status_code, _headers = signals_submit_with_http_info(submit_signal_input, opts)
+    def submit_signal(submit_signal_input, opts = {})
+      data, _status_code, _headers = submit_signal_with_http_info(submit_signal_input, opts)
       data
     end
 
@@ -309,16 +309,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SignalsSubmitPreviewed, Integer, Hash)>] SignalsSubmitPreviewed data, response status code and response headers
-    def signals_submit_with_http_info(submit_signal_input, opts = {})
+    def submit_signal_with_http_info(submit_signal_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SignalsApi.signals_submit ...'
+        @api_client.config.logger.debug 'Calling API: SignalsApi.submit_signal ...'
       end
       # verify the required parameter 'submit_signal_input' is set
       if @api_client.config.client_side_validation && submit_signal_input.nil?
-        fail ArgumentError, "Missing the required parameter 'submit_signal_input' when calling SignalsApi.signals_submit"
+        fail ArgumentError, "Missing the required parameter 'submit_signal_input' when calling SignalsApi.submit_signal"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SignalsApi.signals_submit, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SignalsApi.submit_signal, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -352,7 +352,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SignalsApi.signals_submit",
+        :operation => :"SignalsApi.submit_signal",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -363,7 +363,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SignalsApi#signals_submit\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SignalsApi#submit_signal\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

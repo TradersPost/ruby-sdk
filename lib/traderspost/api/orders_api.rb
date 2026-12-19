@@ -19,88 +19,6 @@ module TradersPost
     def initialize(api_client = ApiClient.default)
       @api_client = api_client
     end
-    # Cancel an order of a connection account
-    # Asks the broker to cancel one open order of the account, by the id the broker gave it. It needs the write scope of the side the account trades in. The Idempotency-Key is optional: send one when you may retry. The broker is asked to cancel by id without reading the order first, so the answer is the id the cancel was accepted for, with the status `submitted`: read the order to see it. An order that is already filled, canceled or unknown is refused by the broker, a 422 `order_cancel_failed`, which does not use the key up. A cancel is harmless to repeat, so no failure uses the key up (the same key runs again) except a lost connection to our database, whose answer says the key is kept. With `dry_run=true` it finds the open order a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-    # @param id [String] The id of the connection account.
-    # @param order_id [String] The id of the order.
-    # @param [Hash] opts the optional parameters
-    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [ConnectionAccountsOrdersCancelOutcome]
-    def connection_accounts_orders_cancel(id, order_id, opts = {})
-      data, _status_code, _headers = connection_accounts_orders_cancel_with_http_info(id, order_id, opts)
-      data
-    end
-
-    # Cancel an order of a connection account
-    # Asks the broker to cancel one open order of the account, by the id the broker gave it. It needs the write scope of the side the account trades in. The Idempotency-Key is optional: send one when you may retry. The broker is asked to cancel by id without reading the order first, so the answer is the id the cancel was accepted for, with the status &#x60;submitted&#x60;: read the order to see it. An order that is already filled, canceled or unknown is refused by the broker, a 422 &#x60;order_cancel_failed&#x60;, which does not use the key up. A cancel is harmless to repeat, so no failure uses the key up (the same key runs again) except a lost connection to our database, whose answer says the key is kept. With &#x60;dry_run&#x3D;true&#x60; it finds the open order a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;.
-    # @param id [String] The id of the connection account.
-    # @param order_id [String] The id of the order.
-    # @param [Hash] opts the optional parameters
-    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(ConnectionAccountsOrdersCancelOutcome, Integer, Hash)>] ConnectionAccountsOrdersCancelOutcome data, response status code and response headers
-    def connection_accounts_orders_cancel_with_http_info(id, order_id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OrdersApi.connection_accounts_orders_cancel ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.connection_accounts_orders_cancel"
-      end
-      # verify the required parameter 'order_id' is set
-      if @api_client.config.client_side_validation && order_id.nil?
-        fail ArgumentError, "Missing the required parameter 'order_id' when calling OrdersApi.connection_accounts_orders_cancel"
-      end
-      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.connection_accounts_orders_cancel, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/connection-accounts/{id}/orders/{order_id}'.sub('{id}', CGI.escape(id.to_s)).sub('{order_id}', CGI.escape(order_id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'mode'] = opts[:'mode'] if !opts[:'mode'].nil?
-      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'ConnectionAccountsOrdersCancelOutcome'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"OrdersApi.connection_accounts_orders_cancel",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OrdersApi#connection_accounts_orders_cancel\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
     # Cancel the open orders of a connection account
     # Asks the broker to cancel every open order of the account (a broker with one cancel-everything call gets that one call when no filter is sent, whatever the number of orders; any other broker is sent one request per order, all started together before any answer is read, and more than 5 matching orders is a 422 `too_many_orders` with nothing sent: send `symbols` to cancel fewer at a time, and a dry run is refused the same way), or only the open orders in the `symbols` and `asset_classes` you name (both given: an order must match both, so `symbols=AAPL&asset_classes=crypto` matches nothing, as AAPL is a stock). A list that is sent but empty (`symbols=`) is a 422, never read as every order. A filter that matches no open order cancels nothing and answers `applied`. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. A cancel the broker accepted is not the same as an order that is gone: read the open orders to confirm, and an order in `failed` may still be working at the broker. A cancel is harmless to repeat, so a call that fails does not use its key up (the same key runs again, and cancels only what is still open) except after a lost connection to our database, whose answer says the key is kept. If an error stops the cancel half way the answer is still 200 with `stopped` true: the orders in `canceled_order_ids` were accepted, those in `unknown_order_ids` may have been canceled, those in `not_attempted_order_ids` were not sent, and, as for any 200, the same key replays that answer. Read the open orders, then cancel what remains with a new key. With `dry_run=true` it lists the open orders a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
     # @param id [String] The id of the connection account.
@@ -111,8 +29,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [ConnectionAccountsOrdersCancelAllOutcome]
-    def connection_accounts_orders_cancel_all(id, opts = {})
-      data, _status_code, _headers = connection_accounts_orders_cancel_all_with_http_info(id, opts)
+    def cancel_all_connection_account_orders(id, opts = {})
+      data, _status_code, _headers = cancel_all_connection_account_orders_with_http_info(id, opts)
       data
     end
 
@@ -126,34 +44,34 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(ConnectionAccountsOrdersCancelAllOutcome, Integer, Hash)>] ConnectionAccountsOrdersCancelAllOutcome data, response status code and response headers
-    def connection_accounts_orders_cancel_all_with_http_info(id, opts = {})
+    def cancel_all_connection_account_orders_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OrdersApi.connection_accounts_orders_cancel_all ...'
+        @api_client.config.logger.debug 'Calling API: OrdersApi.cancel_all_connection_account_orders ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.connection_accounts_orders_cancel_all"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.cancel_all_connection_account_orders"
       end
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'].to_s.length > 4000
-        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling OrdersApi.connection_accounts_orders_cancel_all, the character length must be smaller than or equal to 4000.'
+        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling OrdersApi.cancel_all_connection_account_orders, the character length must be smaller than or equal to 4000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling OrdersApi.connection_accounts_orders_cancel_all, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling OrdersApi.cancel_all_connection_account_orders, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'].to_s.length > 200
-        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling OrdersApi.connection_accounts_orders_cancel_all, the character length must be smaller than or equal to 200.'
+        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling OrdersApi.cancel_all_connection_account_orders, the character length must be smaller than or equal to 200.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling OrdersApi.connection_accounts_orders_cancel_all, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling OrdersApi.cancel_all_connection_account_orders, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.connection_accounts_orders_cancel_all, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.cancel_all_connection_account_orders, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -185,7 +103,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OrdersApi.connection_accounts_orders_cancel_all",
+        :operation => :"OrdersApi.cancel_all_connection_account_orders",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -196,7 +114,89 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OrdersApi#connection_accounts_orders_cancel_all\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OrdersApi#cancel_all_connection_account_orders\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Cancel an order of a connection account
+    # Asks the broker to cancel one open order of the account, by the id the broker gave it. It needs the write scope of the side the account trades in. The Idempotency-Key is optional: send one when you may retry. The broker is asked to cancel by id without reading the order first, so the answer is the id the cancel was accepted for, with the status `submitted`: read the order to see it. An order that is already filled, canceled or unknown is refused by the broker, a 422 `order_cancel_failed`, which does not use the key up. A cancel is harmless to repeat, so no failure uses the key up (the same key runs again) except a lost connection to our database, whose answer says the key is kept. With `dry_run=true` it finds the open order a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
+    # @param id [String] The id of the connection account.
+    # @param order_id [String] The id of the order.
+    # @param [Hash] opts the optional parameters
+    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [ConnectionAccountsOrdersCancelOutcome]
+    def cancel_connection_account_order(id, order_id, opts = {})
+      data, _status_code, _headers = cancel_connection_account_order_with_http_info(id, order_id, opts)
+      data
+    end
+
+    # Cancel an order of a connection account
+    # Asks the broker to cancel one open order of the account, by the id the broker gave it. It needs the write scope of the side the account trades in. The Idempotency-Key is optional: send one when you may retry. The broker is asked to cancel by id without reading the order first, so the answer is the id the cancel was accepted for, with the status &#x60;submitted&#x60;: read the order to see it. An order that is already filled, canceled or unknown is refused by the broker, a 422 &#x60;order_cancel_failed&#x60;, which does not use the key up. A cancel is harmless to repeat, so no failure uses the key up (the same key runs again) except a lost connection to our database, whose answer says the key is kept. With &#x60;dry_run&#x3D;true&#x60; it finds the open order a cancel would act on and cancels nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;.
+    # @param id [String] The id of the connection account.
+    # @param order_id [String] The id of the order.
+    # @param [Hash] opts the optional parameters
+    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [Array<(ConnectionAccountsOrdersCancelOutcome, Integer, Hash)>] ConnectionAccountsOrdersCancelOutcome data, response status code and response headers
+    def cancel_connection_account_order_with_http_info(id, order_id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: OrdersApi.cancel_connection_account_order ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.cancel_connection_account_order"
+      end
+      # verify the required parameter 'order_id' is set
+      if @api_client.config.client_side_validation && order_id.nil?
+        fail ArgumentError, "Missing the required parameter 'order_id' when calling OrdersApi.cancel_connection_account_order"
+      end
+      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.cancel_connection_account_order, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/connection-accounts/{id}/orders/{order_id}'.sub('{id}', CGI.escape(id.to_s)).sub('{order_id}', CGI.escape(order_id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'mode'] = opts[:'mode'] if !opts[:'mode'].nil?
+      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'ConnectionAccountsOrdersCancelOutcome'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"OrdersApi.cancel_connection_account_order",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: OrdersApi#cancel_connection_account_order\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -209,8 +209,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [ConnectionAccountsOrdersCreatePreviewed]
-    def connection_accounts_orders_create(id, create_order_input, opts = {})
-      data, _status_code, _headers = connection_accounts_orders_create_with_http_info(id, create_order_input, opts)
+    def create_connection_account_order(id, create_order_input, opts = {})
+      data, _status_code, _headers = create_connection_account_order_with_http_info(id, create_order_input, opts)
       data
     end
 
@@ -222,20 +222,20 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(ConnectionAccountsOrdersCreatePreviewed, Integer, Hash)>] ConnectionAccountsOrdersCreatePreviewed data, response status code and response headers
-    def connection_accounts_orders_create_with_http_info(id, create_order_input, opts = {})
+    def create_connection_account_order_with_http_info(id, create_order_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OrdersApi.connection_accounts_orders_create ...'
+        @api_client.config.logger.debug 'Calling API: OrdersApi.create_connection_account_order ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.connection_accounts_orders_create"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.create_connection_account_order"
       end
       # verify the required parameter 'create_order_input' is set
       if @api_client.config.client_side_validation && create_order_input.nil?
-        fail ArgumentError, "Missing the required parameter 'create_order_input' when calling OrdersApi.connection_accounts_orders_create"
+        fail ArgumentError, "Missing the required parameter 'create_order_input' when calling OrdersApi.create_connection_account_order"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.connection_accounts_orders_create, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.create_connection_account_order, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -269,7 +269,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OrdersApi.connection_accounts_orders_create",
+        :operation => :"OrdersApi.create_connection_account_order",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -280,7 +280,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OrdersApi#connection_accounts_orders_create\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OrdersApi#create_connection_account_order\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -292,8 +292,8 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Order]
-    def connection_accounts_orders_get(id, order_id, opts = {})
-      data, _status_code, _headers = connection_accounts_orders_get_with_http_info(id, order_id, opts)
+    def get_connection_account_order(id, order_id, opts = {})
+      data, _status_code, _headers = get_connection_account_order_with_http_info(id, order_id, opts)
       data
     end
 
@@ -304,17 +304,17 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Array<(Order, Integer, Hash)>] Order data, response status code and response headers
-    def connection_accounts_orders_get_with_http_info(id, order_id, opts = {})
+    def get_connection_account_order_with_http_info(id, order_id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OrdersApi.connection_accounts_orders_get ...'
+        @api_client.config.logger.debug 'Calling API: OrdersApi.get_connection_account_order ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.connection_accounts_orders_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.get_connection_account_order"
       end
       # verify the required parameter 'order_id' is set
       if @api_client.config.client_side_validation && order_id.nil?
-        fail ArgumentError, "Missing the required parameter 'order_id' when calling OrdersApi.connection_accounts_orders_get"
+        fail ArgumentError, "Missing the required parameter 'order_id' when calling OrdersApi.get_connection_account_order"
       end
       # resource path
       local_var_path = '/v1/connection-accounts/{id}/orders/{order_id}'.sub('{id}', CGI.escape(id.to_s)).sub('{order_id}', CGI.escape(order_id.to_s))
@@ -341,7 +341,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OrdersApi.connection_accounts_orders_get",
+        :operation => :"OrdersApi.get_connection_account_order",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -352,7 +352,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OrdersApi#connection_accounts_orders_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OrdersApi#get_connection_account_order\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -368,8 +368,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [OrderList]
-    def connection_accounts_orders_list(id, opts = {})
-      data, _status_code, _headers = connection_accounts_orders_list_with_http_info(id, opts)
+    def list_connection_account_orders(id, opts = {})
+      data, _status_code, _headers = list_connection_account_orders_with_http_info(id, opts)
       data
     end
 
@@ -384,42 +384,42 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(OrderList, Integer, Hash)>] OrderList data, response status code and response headers
-    def connection_accounts_orders_list_with_http_info(id, opts = {})
+    def list_connection_account_orders_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OrdersApi.connection_accounts_orders_list ...'
+        @api_client.config.logger.debug 'Calling API: OrdersApi.list_connection_account_orders ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.connection_accounts_orders_list"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.list_connection_account_orders"
       end
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'].to_s.length > 4000
-        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling OrdersApi.connection_accounts_orders_list, the character length must be smaller than or equal to 4000.'
+        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling OrdersApi.list_connection_account_orders, the character length must be smaller than or equal to 4000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling OrdersApi.connection_accounts_orders_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling OrdersApi.list_connection_account_orders, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'].to_s.length > 200
-        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling OrdersApi.connection_accounts_orders_list, the character length must be smaller than or equal to 200.'
+        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling OrdersApi.list_connection_account_orders, the character length must be smaller than or equal to 200.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling OrdersApi.connection_accounts_orders_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling OrdersApi.list_connection_account_orders, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling OrdersApi.connection_accounts_orders_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling OrdersApi.list_connection_account_orders, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling OrdersApi.connection_accounts_orders_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling OrdersApi.list_connection_account_orders, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling OrdersApi.connection_accounts_orders_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling OrdersApi.list_connection_account_orders, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -452,7 +452,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OrdersApi.connection_accounts_orders_list",
+        :operation => :"OrdersApi.list_connection_account_orders",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -463,7 +463,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OrdersApi#connection_accounts_orders_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OrdersApi#list_connection_account_orders\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -477,8 +477,8 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [ModifyOrderInput] :modify_order_input 
     # @return [ConnectionAccountsOrdersModifyOutcome]
-    def connection_accounts_orders_modify(id, order_id, opts = {})
-      data, _status_code, _headers = connection_accounts_orders_modify_with_http_info(id, order_id, opts)
+    def modify_connection_account_order(id, order_id, opts = {})
+      data, _status_code, _headers = modify_connection_account_order_with_http_info(id, order_id, opts)
       data
     end
 
@@ -491,20 +491,20 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [ModifyOrderInput] :modify_order_input 
     # @return [Array<(ConnectionAccountsOrdersModifyOutcome, Integer, Hash)>] ConnectionAccountsOrdersModifyOutcome data, response status code and response headers
-    def connection_accounts_orders_modify_with_http_info(id, order_id, opts = {})
+    def modify_connection_account_order_with_http_info(id, order_id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OrdersApi.connection_accounts_orders_modify ...'
+        @api_client.config.logger.debug 'Calling API: OrdersApi.modify_connection_account_order ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.connection_accounts_orders_modify"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OrdersApi.modify_connection_account_order"
       end
       # verify the required parameter 'order_id' is set
       if @api_client.config.client_side_validation && order_id.nil?
-        fail ArgumentError, "Missing the required parameter 'order_id' when calling OrdersApi.connection_accounts_orders_modify"
+        fail ArgumentError, "Missing the required parameter 'order_id' when calling OrdersApi.modify_connection_account_order"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.connection_accounts_orders_modify, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling OrdersApi.modify_connection_account_order, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -538,7 +538,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OrdersApi.connection_accounts_orders_modify",
+        :operation => :"OrdersApi.modify_connection_account_order",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -549,7 +549,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:PATCH, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OrdersApi#connection_accounts_orders_modify\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OrdersApi#modify_connection_account_order\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

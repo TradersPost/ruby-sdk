@@ -19,14 +19,77 @@ module TradersPost
     def initialize(api_client = ApiClient.default)
       @api_client = api_client
     end
+    # Get a broker
+    # One broker or prop firm the account can connect. `{id}` is the `id` of the broker or its `slug` (`alpaca`), whatever the case.  Needs the `read:account` scope.
+    # @param id [String] The id of the broker.
+    # @param [Hash] opts the optional parameters
+    # @return [Broker]
+    def get_broker(id, opts = {})
+      data, _status_code, _headers = get_broker_with_http_info(id, opts)
+      data
+    end
+
+    # Get a broker
+    # One broker or prop firm the account can connect. &#x60;{id}&#x60; is the &#x60;id&#x60; of the broker or its &#x60;slug&#x60; (&#x60;alpaca&#x60;), whatever the case.  Needs the &#x60;read:account&#x60; scope.
+    # @param id [String] The id of the broker.
+    # @param [Hash] opts the optional parameters
+    # @return [Array<(Broker, Integer, Hash)>] Broker data, response status code and response headers
+    def get_broker_with_http_info(id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: BrokersApi.get_broker ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling BrokersApi.get_broker"
+      end
+      # resource path
+      local_var_path = '/v1/brokers/{id}'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'Broker'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"BrokersApi.get_broker",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: BrokersApi#get_broker\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
     # Get what a broker supports
     # The order types, time in force values, order classes, bracket and trailing stop support, extended hours, options, index options and futures support, shorting, fractional quantity and quotes of a broker that can be connected to the account (`{id}` is its `id` or its `slug`), so an order can be built to fit it. Send `asset_class` to narrow them to one asset class. A new order through the API is sent as simple, bracket or oto, whatever else `order_classes` lists.  Needs the `read:account` scope.
     # @param id [String] The id of the broker.
     # @param [Hash] opts the optional parameters
     # @option opts [AssetClass] :asset_class Narrow the capabilities (order types, time in force, order classes, bracket orders, trailing stops and trailing stop legs, extended hours, quotes, shorting, fractional quantity) to one asset class: us_equity, futures, option, index_options, crypto, crypto_futures, forex. Left out, the capabilities of the broker as a whole.
     # @return [BrokerCapabilities]
-    def brokers_capabilities_get(id, opts = {})
-      data, _status_code, _headers = brokers_capabilities_get_with_http_info(id, opts)
+    def get_broker_capabilities(id, opts = {})
+      data, _status_code, _headers = get_broker_capabilities_with_http_info(id, opts)
       data
     end
 
@@ -36,13 +99,13 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [AssetClass] :asset_class Narrow the capabilities (order types, time in force, order classes, bracket orders, trailing stops and trailing stop legs, extended hours, quotes, shorting, fractional quantity) to one asset class: us_equity, futures, option, index_options, crypto, crypto_futures, forex. Left out, the capabilities of the broker as a whole.
     # @return [Array<(BrokerCapabilities, Integer, Hash)>] BrokerCapabilities data, response status code and response headers
-    def brokers_capabilities_get_with_http_info(id, opts = {})
+    def get_broker_capabilities_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: BrokersApi.brokers_capabilities_get ...'
+        @api_client.config.logger.debug 'Calling API: BrokersApi.get_broker_capabilities ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling BrokersApi.brokers_capabilities_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling BrokersApi.get_broker_capabilities"
       end
       # resource path
       local_var_path = '/v1/brokers/{id}/capabilities'.sub('{id}', CGI.escape(id.to_s))
@@ -69,7 +132,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"BrokersApi.brokers_capabilities_get",
+        :operation => :"BrokersApi.get_broker_capabilities",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -80,70 +143,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: BrokersApi#brokers_capabilities_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Get a broker
-    # One broker or prop firm the account can connect. `{id}` is the `id` of the broker or its `slug` (`alpaca`), whatever the case.  Needs the `read:account` scope.
-    # @param id [String] The id of the broker.
-    # @param [Hash] opts the optional parameters
-    # @return [Broker]
-    def brokers_get(id, opts = {})
-      data, _status_code, _headers = brokers_get_with_http_info(id, opts)
-      data
-    end
-
-    # Get a broker
-    # One broker or prop firm the account can connect. &#x60;{id}&#x60; is the &#x60;id&#x60; of the broker or its &#x60;slug&#x60; (&#x60;alpaca&#x60;), whatever the case.  Needs the &#x60;read:account&#x60; scope.
-    # @param id [String] The id of the broker.
-    # @param [Hash] opts the optional parameters
-    # @return [Array<(Broker, Integer, Hash)>] Broker data, response status code and response headers
-    def brokers_get_with_http_info(id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: BrokersApi.brokers_get ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling BrokersApi.brokers_get"
-      end
-      # resource path
-      local_var_path = '/v1/brokers/{id}'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'Broker'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"BrokersApi.brokers_get",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: BrokersApi#brokers_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: BrokersApi#get_broker_capabilities\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -154,8 +154,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [BrokerList]
-    def brokers_list(opts = {})
-      data, _status_code, _headers = brokers_list_with_http_info(opts)
+    def list_brokers(opts = {})
+      data, _status_code, _headers = list_brokers_with_http_info(opts)
       data
     end
 
@@ -165,20 +165,20 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(BrokerList, Integer, Hash)>] BrokerList data, response status code and response headers
-    def brokers_list_with_http_info(opts = {})
+    def list_brokers_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: BrokersApi.brokers_list ...'
+        @api_client.config.logger.debug 'Calling API: BrokersApi.list_brokers ...'
       end
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling BrokersApi.brokers_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling BrokersApi.list_brokers, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling BrokersApi.brokers_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling BrokersApi.list_brokers, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling BrokersApi.brokers_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling BrokersApi.list_brokers, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -207,7 +207,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"BrokersApi.brokers_list",
+        :operation => :"BrokersApi.list_brokers",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -218,7 +218,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: BrokersApi#brokers_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: BrokersApi#list_brokers\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

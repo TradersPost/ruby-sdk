@@ -19,6 +19,141 @@ module TradersPost
     def initialize(api_client = ApiClient.default)
       @api_client = api_client
     end
+    # Check a subscription before it goes live
+    # The checklist before a subscription is promoted to live: its sizing, whether the live connection trades the asset class of the strategy, the market hours and the connection it would trade through. It changes nothing. `ready` is false when anything is in `blockers`, a disabled subscription included, and `next` lists what to do about the findings. Once nothing else blocks it, the live broker account is read too: whether it may trade the asset class, and its buying power (`live_account`); a call counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account, for the connection account it checks. No order is planned. `connection_id` defaults to the connection the subscription has now. It takes no Idempotency-Key.  Needs the `read:trading` scope.
+    # @param id [String] The id of the subscription.
+    # @param [Hash] opts the optional parameters
+    # @option opts [CheckLiveReadinessInput] :check_live_readiness_input 
+    # @return [LiveReadiness]
+    def check_subscription_live_readiness(id, opts = {})
+      data, _status_code, _headers = check_subscription_live_readiness_with_http_info(id, opts)
+      data
+    end
+
+    # Check a subscription before it goes live
+    # The checklist before a subscription is promoted to live: its sizing, whether the live connection trades the asset class of the strategy, the market hours and the connection it would trade through. It changes nothing. &#x60;ready&#x60; is false when anything is in &#x60;blockers&#x60;, a disabled subscription included, and &#x60;next&#x60; lists what to do about the findings. Once nothing else blocks it, the live broker account is read too: whether it may trade the asset class, and its buying power (&#x60;live_account&#x60;); a call counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account, for the connection account it checks. No order is planned. &#x60;connection_id&#x60; defaults to the connection the subscription has now. It takes no Idempotency-Key.  Needs the &#x60;read:trading&#x60; scope.
+    # @param id [String] The id of the subscription.
+    # @param [Hash] opts the optional parameters
+    # @option opts [CheckLiveReadinessInput] :check_live_readiness_input 
+    # @return [Array<(LiveReadiness, Integer, Hash)>] LiveReadiness data, response status code and response headers
+    def check_subscription_live_readiness_with_http_info(id, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.check_subscription_live_readiness ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.check_subscription_live_readiness"
+      end
+      # resource path
+      local_var_path = '/v1/subscriptions/{id}/live-readiness'.sub('{id}', CGI.escape(id.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      # HTTP header 'Content-Type'
+      content_type = @api_client.select_header_content_type(['application/json'])
+      if !content_type.nil?
+          header_params['Content-Type'] = content_type
+      end
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body] || @api_client.object_to_http_body(opts[:'check_live_readiness_input'])
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'LiveReadiness'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"SubscriptionsApi.check_subscription_live_readiness",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: SubscriptionsApi#check_subscription_live_readiness\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Check the futures contracts of the subscriptions
+    # Compares the futures contracts the subscriptions trade to the platform's front and next month, with the latest rollovers of each, so a subscription that trades an expired contract can be found before a signal misses. A ticker that is not a futures contract is never stale. Send `subscription_id` to check one subscription, left out it checks every subscription of the account.  Needs the `read:trading` scope.
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :subscription_id Only the tickers of this subscription. Left out, the tickers of every subscription of the account.
+    # @return [TickerRolloverCheck]
+    def check_subscription_ticker_rollover(opts = {})
+      data, _status_code, _headers = check_subscription_ticker_rollover_with_http_info(opts)
+      data
+    end
+
+    # Check the futures contracts of the subscriptions
+    # Compares the futures contracts the subscriptions trade to the platform&#39;s front and next month, with the latest rollovers of each, so a subscription that trades an expired contract can be found before a signal misses. A ticker that is not a futures contract is never stale. Send &#x60;subscription_id&#x60; to check one subscription, left out it checks every subscription of the account.  Needs the &#x60;read:trading&#x60; scope.
+    # @param [Hash] opts the optional parameters
+    # @option opts [String] :subscription_id Only the tickers of this subscription. Left out, the tickers of every subscription of the account.
+    # @return [Array<(TickerRolloverCheck, Integer, Hash)>] TickerRolloverCheck data, response status code and response headers
+    def check_subscription_ticker_rollover_with_http_info(opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.check_subscription_ticker_rollover ...'
+      end
+      pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+      if @api_client.config.client_side_validation && !opts[:'subscription_id'].nil? && opts[:'subscription_id'] !~ pattern
+        fail ArgumentError, "invalid value for 'opts[:\"subscription_id\"]' when calling SubscriptionsApi.check_subscription_ticker_rollover, must conform to the pattern #{pattern}."
+      end
+
+      # resource path
+      local_var_path = '/v1/subscriptions/ticker-rollover'
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'subscription_id'] = opts[:'subscription_id'] if !opts[:'subscription_id'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'TickerRolloverCheck'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"SubscriptionsApi.check_subscription_ticker_rollover",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: SubscriptionsApi#check_subscription_ticker_rollover\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
     # Create a subscription
     # Connects a strategy to a broker account: one of your own, or one of another account that you may subscribe to (list those with `GET /v1/strategies?owned=false`: the owner made it subscribable, and it is public, unlisted (reached by its id) or shared with you). Any other strategy is `strategy_unavailable`. Another account's strategy needs a broker that allows subscribing to other accounts' strategies, and the subscription is still yours: its settings, the broker account it trades through and whether it is on are yours to change, and it is turned off if the owner removes your access or stops sharing the strategy. A live subscription also needs the write:trading:live scope, and a paper subscription that submits its own orders the write:trading:paper scope. Send `enabled` as false to create it disabled. With `dry_run=true` nothing is saved and the answer is not the subscription: it is `would_create`, with the strategy_id, connection_account_id, mode and enabled as read, the settings as sent in `fields`, and `dropped_exit_legs`; there is no id and no trade_configuration. When the broker cannot attach the strategy's exit orders to entry orders the subscription is created without them and `dropped_exit_legs` says which. There is no check against a duplicate: a create that runs twice makes two subscriptions, and each signal then trades twice. Send an Idempotency-Key when you may retry: a retry with it gets the first answer back, a refusal (a 4xx answer) does not use the key up, and any other failure keeps it, so the same key is refused with 409: list the subscriptions first, and only if it was not created send it again with a new key.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
     # @param create_subscription_input [CreateSubscriptionInput] 
@@ -26,8 +161,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsCreatePreviewed]
-    def subscriptions_create(create_subscription_input, opts = {})
-      data, _status_code, _headers = subscriptions_create_with_http_info(create_subscription_input, opts)
+    def create_subscription(create_subscription_input, opts = {})
+      data, _status_code, _headers = create_subscription_with_http_info(create_subscription_input, opts)
       data
     end
 
@@ -38,16 +173,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsCreatePreviewed, Integer, Hash)>] SubscriptionsCreatePreviewed data, response status code and response headers
-    def subscriptions_create_with_http_info(create_subscription_input, opts = {})
+    def create_subscription_with_http_info(create_subscription_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_create ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.create_subscription ...'
       end
       # verify the required parameter 'create_subscription_input' is set
       if @api_client.config.client_side_validation && create_subscription_input.nil?
-        fail ArgumentError, "Missing the required parameter 'create_subscription_input' when calling SubscriptionsApi.subscriptions_create"
+        fail ArgumentError, "Missing the required parameter 'create_subscription_input' when calling SubscriptionsApi.create_subscription"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_create, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.create_subscription, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -81,7 +216,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_create",
+        :operation => :"SubscriptionsApi.create_subscription",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -92,7 +227,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_create\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#create_subscription\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -104,8 +239,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsDeleteOutcome]
-    def subscriptions_delete(id, opts = {})
-      data, _status_code, _headers = subscriptions_delete_with_http_info(id, opts)
+    def delete_subscription(id, opts = {})
+      data, _status_code, _headers = delete_subscription_with_http_info(id, opts)
       data
     end
 
@@ -116,16 +251,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsDeleteOutcome, Integer, Hash)>] SubscriptionsDeleteOutcome data, response status code and response headers
-    def subscriptions_delete_with_http_info(id, opts = {})
+    def delete_subscription_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_delete ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.delete_subscription ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.subscriptions_delete"
+        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.delete_subscription"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_delete, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.delete_subscription, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -154,7 +289,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_delete",
+        :operation => :"SubscriptionsApi.delete_subscription",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -165,7 +300,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_delete\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#delete_subscription\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -177,8 +312,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsDeleteManyOutcome]
-    def subscriptions_delete_many(ids_input, opts = {})
-      data, _status_code, _headers = subscriptions_delete_many_with_http_info(ids_input, opts)
+    def delete_subscriptions(ids_input, opts = {})
+      data, _status_code, _headers = delete_subscriptions_with_http_info(ids_input, opts)
       data
     end
 
@@ -189,16 +324,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsDeleteManyOutcome, Integer, Hash)>] SubscriptionsDeleteManyOutcome data, response status code and response headers
-    def subscriptions_delete_many_with_http_info(ids_input, opts = {})
+    def delete_subscriptions_with_http_info(ids_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_delete_many ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.delete_subscriptions ...'
       end
       # verify the required parameter 'ids_input' is set
       if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling SubscriptionsApi.subscriptions_delete_many"
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling SubscriptionsApi.delete_subscriptions"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_delete_many, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.delete_subscriptions, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -232,7 +367,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_delete_many",
+        :operation => :"SubscriptionsApi.delete_subscriptions",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -243,7 +378,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_delete_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#delete_subscriptions\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -255,8 +390,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsDisableOutcome]
-    def subscriptions_disable(id, opts = {})
-      data, _status_code, _headers = subscriptions_disable_with_http_info(id, opts)
+    def disable_subscription(id, opts = {})
+      data, _status_code, _headers = disable_subscription_with_http_info(id, opts)
       data
     end
 
@@ -267,16 +402,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsDisableOutcome, Integer, Hash)>] SubscriptionsDisableOutcome data, response status code and response headers
-    def subscriptions_disable_with_http_info(id, opts = {})
+    def disable_subscription_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_disable ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.disable_subscription ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.subscriptions_disable"
+        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.disable_subscription"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_disable, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.disable_subscription, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -305,7 +440,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_disable",
+        :operation => :"SubscriptionsApi.disable_subscription",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -316,7 +451,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_disable\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#disable_subscription\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -328,8 +463,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsDisableManyOutcome]
-    def subscriptions_disable_many(ids_input, opts = {})
-      data, _status_code, _headers = subscriptions_disable_many_with_http_info(ids_input, opts)
+    def disable_subscriptions(ids_input, opts = {})
+      data, _status_code, _headers = disable_subscriptions_with_http_info(ids_input, opts)
       data
     end
 
@@ -340,16 +475,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsDisableManyOutcome, Integer, Hash)>] SubscriptionsDisableManyOutcome data, response status code and response headers
-    def subscriptions_disable_many_with_http_info(ids_input, opts = {})
+    def disable_subscriptions_with_http_info(ids_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_disable_many ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.disable_subscriptions ...'
       end
       # verify the required parameter 'ids_input' is set
       if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling SubscriptionsApi.subscriptions_disable_many"
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling SubscriptionsApi.disable_subscriptions"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_disable_many, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.disable_subscriptions, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -383,7 +518,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_disable_many",
+        :operation => :"SubscriptionsApi.disable_subscriptions",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -394,7 +529,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_disable_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#disable_subscriptions\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -406,8 +541,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsEnableOutcome]
-    def subscriptions_enable(id, opts = {})
-      data, _status_code, _headers = subscriptions_enable_with_http_info(id, opts)
+    def enable_subscription(id, opts = {})
+      data, _status_code, _headers = enable_subscription_with_http_info(id, opts)
       data
     end
 
@@ -418,16 +553,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsEnableOutcome, Integer, Hash)>] SubscriptionsEnableOutcome data, response status code and response headers
-    def subscriptions_enable_with_http_info(id, opts = {})
+    def enable_subscription_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_enable ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.enable_subscription ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.subscriptions_enable"
+        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.enable_subscription"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_enable, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.enable_subscription, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -456,7 +591,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_enable",
+        :operation => :"SubscriptionsApi.enable_subscription",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -467,7 +602,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_enable\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#enable_subscription\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -479,8 +614,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [SubscriptionsEnableManyOutcome]
-    def subscriptions_enable_many(ids_input, opts = {})
-      data, _status_code, _headers = subscriptions_enable_many_with_http_info(ids_input, opts)
+    def enable_subscriptions(ids_input, opts = {})
+      data, _status_code, _headers = enable_subscriptions_with_http_info(ids_input, opts)
       data
     end
 
@@ -491,16 +626,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(SubscriptionsEnableManyOutcome, Integer, Hash)>] SubscriptionsEnableManyOutcome data, response status code and response headers
-    def subscriptions_enable_many_with_http_info(ids_input, opts = {})
+    def enable_subscriptions_with_http_info(ids_input, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_enable_many ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.enable_subscriptions ...'
       end
       # verify the required parameter 'ids_input' is set
       if @api_client.config.client_side_validation && ids_input.nil?
-        fail ArgumentError, "Missing the required parameter 'ids_input' when calling SubscriptionsApi.subscriptions_enable_many"
+        fail ArgumentError, "Missing the required parameter 'ids_input' when calling SubscriptionsApi.enable_subscriptions"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_enable_many, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.enable_subscriptions, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -534,7 +669,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_enable_many",
+        :operation => :"SubscriptionsApi.enable_subscriptions",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -545,7 +680,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_enable_many\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#enable_subscriptions\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -555,8 +690,8 @@ module TradersPost
     # @param id [String] The id of the subscription.
     # @param [Hash] opts the optional parameters
     # @return [Subscription]
-    def subscriptions_get(id, opts = {})
-      data, _status_code, _headers = subscriptions_get_with_http_info(id, opts)
+    def get_subscription(id, opts = {})
+      data, _status_code, _headers = get_subscription_with_http_info(id, opts)
       data
     end
 
@@ -565,13 +700,13 @@ module TradersPost
     # @param id [String] The id of the subscription.
     # @param [Hash] opts the optional parameters
     # @return [Array<(Subscription, Integer, Hash)>] Subscription data, response status code and response headers
-    def subscriptions_get_with_http_info(id, opts = {})
+    def get_subscription_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_get ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.get_subscription ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.subscriptions_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.get_subscription"
       end
       # resource path
       local_var_path = '/v1/subscriptions/{id}'.sub('{id}', CGI.escape(id.to_s))
@@ -597,7 +732,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_get",
+        :operation => :"SubscriptionsApi.get_subscription",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -608,7 +743,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#get_subscription\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -630,8 +765,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [SubscriptionList]
-    def subscriptions_list(opts = {})
-      data, _status_code, _headers = subscriptions_list_with_http_info(opts)
+    def list_subscriptions(opts = {})
+      data, _status_code, _headers = list_subscriptions_with_http_info(opts)
       data
     end
 
@@ -652,57 +787,57 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(SubscriptionList, Integer, Hash)>] SubscriptionList data, response status code and response headers
-    def subscriptions_list_with_http_info(opts = {})
+    def list_subscriptions_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_list ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.list_subscriptions ...'
       end
       if @api_client.config.client_side_validation && !opts[:'name'].nil? && opts[:'name'].to_s.length > 100
-        fail ArgumentError, 'invalid value for "opts[:"name"]" when calling SubscriptionsApi.subscriptions_list, the character length must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"name"]" when calling SubscriptionsApi.list_subscriptions, the character length must be smaller than or equal to 100.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'name'].nil? && opts[:'name'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"name\"]' when calling SubscriptionsApi.subscriptions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"name\"]' when calling SubscriptionsApi.list_subscriptions, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'connection_account_id'].nil? && opts[:'connection_account_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"connection_account_id\"]' when calling SubscriptionsApi.subscriptions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"connection_account_id\"]' when calling SubscriptionsApi.list_subscriptions, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'strategy_id'].nil? && opts[:'strategy_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"strategy_id\"]' when calling SubscriptionsApi.subscriptions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"strategy_id\"]' when calling SubscriptionsApi.list_subscriptions, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'].to_s.length > 64
-        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling SubscriptionsApi.subscriptions_list, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling SubscriptionsApi.list_subscriptions, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling SubscriptionsApi.subscriptions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling SubscriptionsApi.list_subscriptions, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'fields'].nil? && opts[:'fields'].to_s.length > 1000
-        fail ArgumentError, 'invalid value for "opts[:"fields"]" when calling SubscriptionsApi.subscriptions_list, the character length must be smaller than or equal to 1000.'
+        fail ArgumentError, 'invalid value for "opts[:"fields"]" when calling SubscriptionsApi.list_subscriptions, the character length must be smaller than or equal to 1000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'fields'].nil? && opts[:'fields'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"fields\"]' when calling SubscriptionsApi.subscriptions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"fields\"]' when calling SubscriptionsApi.list_subscriptions, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SubscriptionsApi.subscriptions_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SubscriptionsApi.list_subscriptions, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SubscriptionsApi.subscriptions_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling SubscriptionsApi.list_subscriptions, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling SubscriptionsApi.subscriptions_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling SubscriptionsApi.list_subscriptions, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -742,7 +877,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_list",
+        :operation => :"SubscriptionsApi.list_subscriptions",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -753,142 +888,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Check a subscription before it goes live
-    # The checklist before a subscription is promoted to live: its sizing, whether the live connection trades the asset class of the strategy, the market hours and the connection it would trade through. It changes nothing. `ready` is false when anything is in `blockers`, a disabled subscription included, and `next` lists what to do about the findings. Once nothing else blocks it, the live broker account is read too: whether it may trade the asset class, and its buying power (`live_account`); a call counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account, for the connection account it checks. No order is planned. `connection_id` defaults to the connection the subscription has now. It takes no Idempotency-Key.  Needs the `read:trading` scope.
-    # @param id [String] The id of the subscription.
-    # @param [Hash] opts the optional parameters
-    # @option opts [CheckLiveReadinessInput] :check_live_readiness_input 
-    # @return [LiveReadiness]
-    def subscriptions_live_readiness_check(id, opts = {})
-      data, _status_code, _headers = subscriptions_live_readiness_check_with_http_info(id, opts)
-      data
-    end
-
-    # Check a subscription before it goes live
-    # The checklist before a subscription is promoted to live: its sizing, whether the live connection trades the asset class of the strategy, the market hours and the connection it would trade through. It changes nothing. &#x60;ready&#x60; is false when anything is in &#x60;blockers&#x60;, a disabled subscription included, and &#x60;next&#x60; lists what to do about the findings. Once nothing else blocks it, the live broker account is read too: whether it may trade the asset class, and its buying power (&#x60;live_account&#x60;); a call counts once against the broker read limit of 60 requests a minute for each connection account, shared by every token and app of the account, for the connection account it checks. No order is planned. &#x60;connection_id&#x60; defaults to the connection the subscription has now. It takes no Idempotency-Key.  Needs the &#x60;read:trading&#x60; scope.
-    # @param id [String] The id of the subscription.
-    # @param [Hash] opts the optional parameters
-    # @option opts [CheckLiveReadinessInput] :check_live_readiness_input 
-    # @return [Array<(LiveReadiness, Integer, Hash)>] LiveReadiness data, response status code and response headers
-    def subscriptions_live_readiness_check_with_http_info(id, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_live_readiness_check ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.subscriptions_live_readiness_check"
-      end
-      # resource path
-      local_var_path = '/v1/subscriptions/{id}/live-readiness'.sub('{id}', CGI.escape(id.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      # HTTP header 'Content-Type'
-      content_type = @api_client.select_header_content_type(['application/json'])
-      if !content_type.nil?
-          header_params['Content-Type'] = content_type
-      end
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body] || @api_client.object_to_http_body(opts[:'check_live_readiness_input'])
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'LiveReadiness'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_live_readiness_check",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_live_readiness_check\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
-    # Check the futures contracts of the subscriptions
-    # Compares the futures contracts the subscriptions trade to the platform's front and next month, with the latest rollovers of each, so a subscription that trades an expired contract can be found before a signal misses. A ticker that is not a futures contract is never stale. Send `subscription_id` to check one subscription, left out it checks every subscription of the account.  Needs the `read:trading` scope.
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :subscription_id Only the tickers of this subscription. Left out, the tickers of every subscription of the account.
-    # @return [TickerRolloverCheck]
-    def subscriptions_ticker_rollover_check(opts = {})
-      data, _status_code, _headers = subscriptions_ticker_rollover_check_with_http_info(opts)
-      data
-    end
-
-    # Check the futures contracts of the subscriptions
-    # Compares the futures contracts the subscriptions trade to the platform&#39;s front and next month, with the latest rollovers of each, so a subscription that trades an expired contract can be found before a signal misses. A ticker that is not a futures contract is never stale. Send &#x60;subscription_id&#x60; to check one subscription, left out it checks every subscription of the account.  Needs the &#x60;read:trading&#x60; scope.
-    # @param [Hash] opts the optional parameters
-    # @option opts [String] :subscription_id Only the tickers of this subscription. Left out, the tickers of every subscription of the account.
-    # @return [Array<(TickerRolloverCheck, Integer, Hash)>] TickerRolloverCheck data, response status code and response headers
-    def subscriptions_ticker_rollover_check_with_http_info(opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_ticker_rollover_check ...'
-      end
-      pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
-      if @api_client.config.client_side_validation && !opts[:'subscription_id'].nil? && opts[:'subscription_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"subscription_id\"]' when calling SubscriptionsApi.subscriptions_ticker_rollover_check, must conform to the pattern #{pattern}."
-      end
-
-      # resource path
-      local_var_path = '/v1/subscriptions/ticker-rollover'
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'subscription_id'] = opts[:'subscription_id'] if !opts[:'subscription_id'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'TickerRolloverCheck'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_ticker_rollover_check",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_ticker_rollover_check\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#list_subscriptions\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -901,8 +901,8 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [UpdateSubscriptionInput] :update_subscription_input 
     # @return [SubscriptionsUpdateOutcome]
-    def subscriptions_update(id, opts = {})
-      data, _status_code, _headers = subscriptions_update_with_http_info(id, opts)
+    def update_subscription(id, opts = {})
+      data, _status_code, _headers = update_subscription_with_http_info(id, opts)
       data
     end
 
@@ -914,16 +914,16 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [UpdateSubscriptionInput] :update_subscription_input 
     # @return [Array<(SubscriptionsUpdateOutcome, Integer, Hash)>] SubscriptionsUpdateOutcome data, response status code and response headers
-    def subscriptions_update_with_http_info(id, opts = {})
+    def update_subscription_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.subscriptions_update ...'
+        @api_client.config.logger.debug 'Calling API: SubscriptionsApi.update_subscription ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.subscriptions_update"
+        fail ArgumentError, "Missing the required parameter 'id' when calling SubscriptionsApi.update_subscription"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.subscriptions_update, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling SubscriptionsApi.update_subscription, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -957,7 +957,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"SubscriptionsApi.subscriptions_update",
+        :operation => :"SubscriptionsApi.update_subscription",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -968,7 +968,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:PATCH, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: SubscriptionsApi#subscriptions_update\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: SubscriptionsApi#update_subscription\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

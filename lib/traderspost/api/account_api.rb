@@ -23,8 +23,8 @@ module TradersPost
     # The account the credential was granted for.  Needs the `read:account` scope.
     # @param [Hash] opts the optional parameters
     # @return [AccountDetails]
-    def account_get(opts = {})
-      data, _status_code, _headers = account_get_with_http_info(opts)
+    def get_account(opts = {})
+      data, _status_code, _headers = get_account_with_http_info(opts)
       data
     end
 
@@ -32,9 +32,9 @@ module TradersPost
     # The account the credential was granted for.  Needs the &#x60;read:account&#x60; scope.
     # @param [Hash] opts the optional parameters
     # @return [Array<(AccountDetails, Integer, Hash)>] AccountDetails data, response status code and response headers
-    def account_get_with_http_info(opts = {})
+    def get_account_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: AccountApi.account_get ...'
+        @api_client.config.logger.debug 'Calling API: AccountApi.get_account ...'
       end
       # resource path
       local_var_path = '/v1/account'
@@ -60,7 +60,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"AccountApi.account_get",
+        :operation => :"AccountApi.get_account",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -71,7 +71,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: AccountApi#account_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: AccountApi#get_account\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

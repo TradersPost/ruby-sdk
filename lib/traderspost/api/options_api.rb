@@ -27,8 +27,8 @@ module TradersPost
     # @option opts [ExpirationType] :expiration_type Only expirations of this type, judged by calendar: zero_dte expires today; daily is Monday to Thursday; weekly is a Friday that is not the monthly; monthly is the third Friday of the month; end_of_month is the last trading day of a month that does not end a quarter; quarterly is the last trading day of March, June, September or December; leaps expires a year or more from today. Left out, every type (zero_dte, daily, weekly, monthly, end_of_month, quarterly, leaps). A broker that cannot narrow by type returns every date.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [OptionExpirations]
-    def connection_accounts_options_expirations_list(id, symbol, opts = {})
-      data, _status_code, _headers = connection_accounts_options_expirations_list_with_http_info(id, symbol, opts)
+    def list_connection_account_option_expirations(id, symbol, opts = {})
+      data, _status_code, _headers = list_connection_account_option_expirations_with_http_info(id, symbol, opts)
       data
     end
 
@@ -40,25 +40,25 @@ module TradersPost
     # @option opts [ExpirationType] :expiration_type Only expirations of this type, judged by calendar: zero_dte expires today; daily is Monday to Thursday; weekly is a Friday that is not the monthly; monthly is the third Friday of the month; end_of_month is the last trading day of a month that does not end a quarter; quarterly is the last trading day of March, June, September or December; leaps expires a year or more from today. Left out, every type (zero_dte, daily, weekly, monthly, end_of_month, quarterly, leaps). A broker that cannot narrow by type returns every date.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Array<(OptionExpirations, Integer, Hash)>] OptionExpirations data, response status code and response headers
-    def connection_accounts_options_expirations_list_with_http_info(id, symbol, opts = {})
+    def list_connection_account_option_expirations_with_http_info(id, symbol, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OptionsApi.connection_accounts_options_expirations_list ...'
+        @api_client.config.logger.debug 'Calling API: OptionsApi.list_connection_account_option_expirations ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OptionsApi.connection_accounts_options_expirations_list"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OptionsApi.list_connection_account_option_expirations"
       end
       # verify the required parameter 'symbol' is set
       if @api_client.config.client_side_validation && symbol.nil?
-        fail ArgumentError, "Missing the required parameter 'symbol' when calling OptionsApi.connection_accounts_options_expirations_list"
+        fail ArgumentError, "Missing the required parameter 'symbol' when calling OptionsApi.list_connection_account_option_expirations"
       end
       if @api_client.config.client_side_validation && symbol.to_s.length > 64
-        fail ArgumentError, 'invalid value for "symbol" when calling OptionsApi.connection_accounts_options_expirations_list, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "symbol" when calling OptionsApi.list_connection_account_option_expirations, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && symbol !~ pattern
-        fail ArgumentError, "invalid value for 'symbol' when calling OptionsApi.connection_accounts_options_expirations_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'symbol' when calling OptionsApi.list_connection_account_option_expirations, must conform to the pattern #{pattern}."
       end
 
       # resource path
@@ -88,7 +88,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OptionsApi.connection_accounts_options_expirations_list",
+        :operation => :"OptionsApi.list_connection_account_option_expirations",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -99,7 +99,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OptionsApi#connection_accounts_options_expirations_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OptionsApi#list_connection_account_option_expirations\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -115,8 +115,8 @@ module TradersPost
     # @option opts [ExpirationType] :expiration_type Only expirations of this type, judged by calendar: zero_dte expires today; daily is Monday to Thursday; weekly is a Friday that is not the monthly; monthly is the third Friday of the month; end_of_month is the last trading day of a month that does not end a quarter; quarterly is the last trading day of March, June, September or December; leaps expires a year or more from today. Left out, every type (zero_dte, daily, weekly, monthly, end_of_month, quarterly, leaps). A broker that cannot narrow by type returns every date.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [OptionStrikes]
-    def connection_accounts_options_strikes_list(id, symbol, expiration_date, opts = {})
-      data, _status_code, _headers = connection_accounts_options_strikes_list_with_http_info(id, symbol, expiration_date, opts)
+    def list_connection_account_option_strikes(id, symbol, expiration_date, opts = {})
+      data, _status_code, _headers = list_connection_account_option_strikes_with_http_info(id, symbol, expiration_date, opts)
       data
     end
 
@@ -131,42 +131,42 @@ module TradersPost
     # @option opts [ExpirationType] :expiration_type Only expirations of this type, judged by calendar: zero_dte expires today; daily is Monday to Thursday; weekly is a Friday that is not the monthly; monthly is the third Friday of the month; end_of_month is the last trading day of a month that does not end a quarter; quarterly is the last trading day of March, June, September or December; leaps expires a year or more from today. Left out, every type (zero_dte, daily, weekly, monthly, end_of_month, quarterly, leaps). A broker that cannot narrow by type returns every date.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Array<(OptionStrikes, Integer, Hash)>] OptionStrikes data, response status code and response headers
-    def connection_accounts_options_strikes_list_with_http_info(id, symbol, expiration_date, opts = {})
+    def list_connection_account_option_strikes_with_http_info(id, symbol, expiration_date, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: OptionsApi.connection_accounts_options_strikes_list ...'
+        @api_client.config.logger.debug 'Calling API: OptionsApi.list_connection_account_option_strikes ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling OptionsApi.connection_accounts_options_strikes_list"
+        fail ArgumentError, "Missing the required parameter 'id' when calling OptionsApi.list_connection_account_option_strikes"
       end
       # verify the required parameter 'symbol' is set
       if @api_client.config.client_side_validation && symbol.nil?
-        fail ArgumentError, "Missing the required parameter 'symbol' when calling OptionsApi.connection_accounts_options_strikes_list"
+        fail ArgumentError, "Missing the required parameter 'symbol' when calling OptionsApi.list_connection_account_option_strikes"
       end
       if @api_client.config.client_side_validation && symbol.to_s.length > 64
-        fail ArgumentError, 'invalid value for "symbol" when calling OptionsApi.connection_accounts_options_strikes_list, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "symbol" when calling OptionsApi.list_connection_account_option_strikes, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && symbol !~ pattern
-        fail ArgumentError, "invalid value for 'symbol' when calling OptionsApi.connection_accounts_options_strikes_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'symbol' when calling OptionsApi.list_connection_account_option_strikes, must conform to the pattern #{pattern}."
       end
 
       # verify the required parameter 'expiration_date' is set
       if @api_client.config.client_side_validation && expiration_date.nil?
-        fail ArgumentError, "Missing the required parameter 'expiration_date' when calling OptionsApi.connection_accounts_options_strikes_list"
+        fail ArgumentError, "Missing the required parameter 'expiration_date' when calling OptionsApi.list_connection_account_option_strikes"
       end
       pattern = Regexp.new(/^\d{4}-\d{2}-\d{2}$/)
       if @api_client.config.client_side_validation && expiration_date !~ pattern
-        fail ArgumentError, "invalid value for 'expiration_date' when calling OptionsApi.connection_accounts_options_strikes_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'expiration_date' when calling OptionsApi.list_connection_account_option_strikes, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'strike_count'].nil? && opts[:'strike_count'] > 200
-        fail ArgumentError, 'invalid value for "opts[:"strike_count"]" when calling OptionsApi.connection_accounts_options_strikes_list, must be smaller than or equal to 200.'
+        fail ArgumentError, 'invalid value for "opts[:"strike_count"]" when calling OptionsApi.list_connection_account_option_strikes, must be smaller than or equal to 200.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'strike_count'].nil? && opts[:'strike_count'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"strike_count"]" when calling OptionsApi.connection_accounts_options_strikes_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"strike_count"]" when calling OptionsApi.list_connection_account_option_strikes, must be greater than or equal to 1.'
       end
 
       # resource path
@@ -199,7 +199,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"OptionsApi.connection_accounts_options_strikes_list",
+        :operation => :"OptionsApi.list_connection_account_option_strikes",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -210,7 +210,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: OptionsApi#connection_accounts_options_strikes_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: OptionsApi#list_connection_account_option_strikes\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

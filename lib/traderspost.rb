@@ -526,7 +526,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [AccountDetails]
       def get(opts = {})
-        @api.account_get(opts)
+        @api.get_account(opts)
       end
     end
 
@@ -542,7 +542,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Broker]
       def get(id, opts = {})
-        @api.brokers_get(id, opts)
+        @api.get_broker(id, opts)
       end
 
       # Get what a broker supports
@@ -552,7 +552,7 @@ module TradersPost
       # @option opts [AssetClass] :asset_class Narrow the capabilities (order types, time in force, order classes, bracket orders, trailing stops and trailing stop legs, extended hours, quotes, shorting, fractional quantity) to one asset class: us_equity, futures, option, index_options, crypto, crypto_futures, forex. Left out, the capabilities of the broker as a whole.
       # @return [BrokerCapabilities]
       def get_capabilities(id, opts = {})
-        @api.brokers_capabilities_get(id, opts)
+        @api.get_broker_capabilities(id, opts)
       end
 
       # List brokers
@@ -562,7 +562,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [BrokerList]
       def list(opts = {})
-        @api.brokers_list(opts)
+        @api.list_brokers(opts)
       end
     end
 
@@ -581,7 +581,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsDeleteOutcome]
       def delete(id, opts = {})
-        @api.connection_accounts_delete(id, opts)
+        @api.delete_connection_account(id, opts)
       end
 
       # Delete several connection accounts
@@ -592,7 +592,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsDeleteManyOutcome]
       def delete_many(connection_accounts_input, opts = {})
-        @api.connection_accounts_delete_many(connection_accounts_input, opts)
+        @api.delete_connection_accounts(connection_accounts_input, opts)
       end
 
       # Disable a connection account
@@ -604,7 +604,7 @@ module TradersPost
       # @option opts [ConnectionAccountModeBodyInput] :connection_account_mode_body_input
       # @return [ConnectionAccountsDisableOutcome]
       def disable(id, opts = {})
-        @api.connection_accounts_disable(id, opts)
+        @api.disable_connection_account(id, opts)
       end
 
       # Disable several connection accounts
@@ -615,7 +615,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsDisableManyOutcome]
       def disable_many(connection_accounts_input, opts = {})
-        @api.connection_accounts_disable_many(connection_accounts_input, opts)
+        @api.disable_connection_accounts(connection_accounts_input, opts)
       end
 
       # Enable a connection account
@@ -627,7 +627,7 @@ module TradersPost
       # @option opts [ConnectionAccountModeBodyInput] :connection_account_mode_body_input
       # @return [ConnectionAccountsEnableOutcome]
       def enable(id, opts = {})
-        @api.connection_accounts_enable(id, opts)
+        @api.enable_connection_account(id, opts)
       end
 
       # Enable several connection accounts
@@ -638,7 +638,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsEnableManyOutcome]
       def enable_many(connection_accounts_input, opts = {})
-        @api.connection_accounts_enable_many(connection_accounts_input, opts)
+        @api.enable_connection_accounts(connection_accounts_input, opts)
       end
 
       # Get a connection account
@@ -648,7 +648,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [ConnectionAccount]
       def get(id, opts = {})
-        @api.connection_accounts_get(id, opts)
+        @api.get_connection_account(id, opts)
       end
 
       # Get the broker account
@@ -658,7 +658,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [BrokerAccount]
       def get_broker_account(id, opts = {})
-        @api.connection_accounts_broker_account_get(id, opts)
+        @api.get_connection_account_broker_account(id, opts)
       end
 
       # List connection accounts
@@ -672,7 +672,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [ConnectionAccountList]
       def list(opts = {})
-        @api.connection_accounts_list(opts)
+        @api.list_connection_accounts(opts)
       end
 
       # Lock the entries of a connection account
@@ -684,7 +684,7 @@ module TradersPost
       # @option opts [LockConnectionInput] :lock_connection_input
       # @return [ConnectionAccountsLockOutcome]
       def lock(id, opts = {})
-        @api.connection_accounts_lock(id, opts)
+        @api.lock_connection_account(id, opts)
       end
 
       # Lock the entries of several connection accounts
@@ -695,7 +695,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsLockManyOutcome]
       def lock_many(lock_connections_input, opts = {})
-        @api.connection_accounts_lock_many(lock_connections_input, opts)
+        @api.lock_connection_accounts(lock_connections_input, opts)
       end
 
       # Reset a TradersPost paper account
@@ -707,7 +707,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsResetOutcome]
       def reset(id, reset_connection_account_input, opts = {})
-        @api.connection_accounts_reset(id, reset_connection_account_input, opts)
+        @api.reset_connection_account(id, reset_connection_account_input, opts)
       end
 
       # Verify a connection account
@@ -718,7 +718,7 @@ module TradersPost
       # @option opts [Boolean] :probe True (the default) opens a session at the broker and reads the account, which counts against the broker read rate limit. False only reports the saved health of the connection.
       # @return [ConnectionVerification]
       def verify(id, opts = {})
-        @api.connection_accounts_verify(id, opts)
+        @api.verify_connection_account(id, opts)
       end
     end
 
@@ -736,7 +736,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsCreatePreviewed]
       def create(create_connection_input, opts = {})
-        @api.connections_create(create_connection_input, opts)
+        @api.create_connection(create_connection_input, opts)
       end
 
       # Delete a broker connection
@@ -747,7 +747,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsDeleteOutcome]
       def delete(id, opts = {})
-        @api.connections_delete(id, opts)
+        @api.delete_connection(id, opts)
       end
 
       # Delete several broker connections
@@ -758,7 +758,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsDeleteManyOutcome]
       def delete_many(ids_input, opts = {})
-        @api.connections_delete_many(ids_input, opts)
+        @api.delete_connections(ids_input, opts)
       end
 
       # Disable a broker connection
@@ -769,7 +769,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsDisableOutcome]
       def disable(id, opts = {})
-        @api.connections_disable(id, opts)
+        @api.disable_connection(id, opts)
       end
 
       # Disable several broker connections
@@ -780,7 +780,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsDisableManyOutcome]
       def disable_many(ids_input, opts = {})
-        @api.connections_disable_many(ids_input, opts)
+        @api.disable_connections(ids_input, opts)
       end
 
       # Enable a broker connection
@@ -791,7 +791,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsEnableOutcome]
       def enable(id, opts = {})
-        @api.connections_enable(id, opts)
+        @api.enable_connection(id, opts)
       end
 
       # Enable several broker connections
@@ -802,7 +802,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsEnableManyOutcome]
       def enable_many(ids_input, opts = {})
-        @api.connections_enable_many(ids_input, opts)
+        @api.enable_connections(ids_input, opts)
       end
 
       # Get a connection
@@ -811,7 +811,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Connection]
       def get(id, opts = {})
-        @api.connections_get(id, opts)
+        @api.get_connection(id, opts)
       end
 
       # List connections
@@ -824,7 +824,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [ConnectionList]
       def list(opts = {})
-        @api.connections_list(opts)
+        @api.list_connections(opts)
       end
 
       # Lock the entries of a connection
@@ -836,7 +836,7 @@ module TradersPost
       # @option opts [LockConnectionInput] :lock_connection_input
       # @return [ConnectionsLockOutcome]
       def lock(id, opts = {})
-        @api.connections_lock(id, opts)
+        @api.lock_connection(id, opts)
       end
 
       # Lock the entries of several connections
@@ -847,7 +847,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionsLockManyOutcome]
       def lock_many(lock_connections_input, opts = {})
-        @api.connections_lock_many(lock_connections_input, opts)
+        @api.lock_connections(lock_connections_input, opts)
       end
     end
 
@@ -866,7 +866,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [OptionExpirations]
       def list_expirations(id, symbol, opts = {})
-        @api.connection_accounts_options_expirations_list(id, symbol, opts)
+        @api.list_connection_account_option_expirations(id, symbol, opts)
       end
 
       # List the option strikes of an expiration
@@ -881,7 +881,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [OptionStrikes]
       def list_strikes(id, symbol, expiration_date, opts = {})
-        @api.connection_accounts_options_strikes_list(id, symbol, expiration_date, opts)
+        @api.list_connection_account_option_strikes(id, symbol, expiration_date, opts)
       end
     end
 
@@ -901,7 +901,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsOrdersCancelOutcome]
       def cancel(id, order_id, opts = {})
-        @api.connection_accounts_orders_cancel(id, order_id, opts)
+        @api.cancel_connection_account_order(id, order_id, opts)
       end
 
       # Cancel the open orders of a connection account
@@ -915,7 +915,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsOrdersCancelAllOutcome]
       def cancel_all(id, opts = {})
-        @api.connection_accounts_orders_cancel_all(id, opts)
+        @api.cancel_all_connection_account_orders(id, opts)
       end
 
       # Create an order
@@ -927,7 +927,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsOrdersCreatePreviewed]
       def create(id, create_order_input, opts = {})
-        @api.connection_accounts_orders_create(id, create_order_input, opts)
+        @api.create_connection_account_order(id, create_order_input, opts)
       end
 
       # Get an order of a connection account
@@ -938,7 +938,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [Order]
       def get(id, order_id, opts = {})
-        @api.connection_accounts_orders_get(id, order_id, opts)
+        @api.get_connection_account_order(id, order_id, opts)
       end
 
       # List the orders of a connection account
@@ -953,7 +953,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [OrderList]
       def list(id, opts = {})
-        @api.connection_accounts_orders_list(id, opts)
+        @api.list_connection_account_orders(id, opts)
       end
 
       # Modify an open order
@@ -966,7 +966,7 @@ module TradersPost
       # @option opts [ModifyOrderInput] :modify_order_input
       # @return [ConnectionAccountsOrdersModifyOutcome]
       def modify(id, order_id, opts = {})
-        @api.connection_accounts_orders_modify(id, order_id, opts)
+        @api.modify_connection_account_order(id, order_id, opts)
       end
     end
 
@@ -987,7 +987,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsPositionsCloseOutcome]
       def close(id, symbol, opts = {})
-        @api.connection_accounts_positions_close(id, symbol, opts)
+        @api.close_connection_account_position(id, symbol, opts)
       end
 
       # Close every position of a connection account
@@ -1001,7 +1001,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [ConnectionAccountsPositionsCloseAllOutcome]
       def close_all(id, opts = {})
-        @api.connection_accounts_positions_close_all(id, opts)
+        @api.close_all_connection_account_positions(id, opts)
       end
 
       # Get the position of a connection account in a symbol
@@ -1013,7 +1013,7 @@ module TradersPost
       # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
       # @return [Position]
       def get(id, symbol, opts = {})
-        @api.connection_accounts_positions_get(id, symbol, opts)
+        @api.get_connection_account_position(id, symbol, opts)
       end
 
       # List the positions of a connection account
@@ -1028,7 +1028,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [PositionList]
       def list(id, opts = {})
-        @api.connection_accounts_positions_list(id, opts)
+        @api.list_connection_account_positions(id, opts)
       end
     end
 
@@ -1047,7 +1047,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [Quote]
       def get(id, symbol, opts = {})
-        @api.connection_accounts_quotes_get(id, symbol, opts)
+        @api.get_connection_account_quote(id, symbol, opts)
       end
 
       # Get quotes
@@ -1059,7 +1059,7 @@ module TradersPost
       # @option opts [TradingMode] :mode Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
       # @return [QuoteList]
       def list(id, symbols, opts = {})
-        @api.connection_accounts_quotes_list(id, symbols, opts)
+        @api.list_connection_account_quotes(id, symbols, opts)
       end
     end
 
@@ -1075,7 +1075,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [SignalBuild]
       def build(build_signal_input, opts = {})
-        @api.signals_build(build_signal_input, opts)
+        @api.build_signal(build_signal_input, opts)
       end
 
       # Get a signal
@@ -1084,7 +1084,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Signal]
       def get(id, opts = {})
-        @api.signals_get(id, opts)
+        @api.get_signal(id, opts)
       end
 
       # List signals
@@ -1102,7 +1102,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [SignalList]
       def list(opts = {})
-        @api.signals_list(opts)
+        @api.list_signals(opts)
       end
 
       # Submit a signal
@@ -1113,7 +1113,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SignalsSubmitPreviewed]
       def submit(submit_signal_input, opts = {})
-        @api.signals_submit(submit_signal_input, opts)
+        @api.submit_signal(submit_signal_input, opts)
       end
     end
 
@@ -1131,7 +1131,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesCreatePreviewed]
       def create(create_strategy_input, opts = {})
-        @api.strategies_create(create_strategy_input, opts)
+        @api.create_strategy(create_strategy_input, opts)
       end
 
       # Delete a strategy
@@ -1142,7 +1142,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesDeleteOutcome]
       def delete(id, opts = {})
-        @api.strategies_delete(id, opts)
+        @api.delete_strategy(id, opts)
       end
 
       # Remove access to a strategy
@@ -1154,7 +1154,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesAccessDeleteManyOutcome]
       def delete_access_many(id, ids_input, opts = {})
-        @api.strategies_access_delete_many(id, ids_input, opts)
+        @api.delete_strategy_accesses(id, ids_input, opts)
       end
 
       # Delete several strategies
@@ -1165,7 +1165,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesDeleteManyOutcome]
       def delete_many(ids_input, opts = {})
-        @api.strategies_delete_many(ids_input, opts)
+        @api.delete_strategies(ids_input, opts)
       end
 
       # Disable a strategy
@@ -1176,7 +1176,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesDisableOutcome]
       def disable(id, opts = {})
-        @api.strategies_disable(id, opts)
+        @api.disable_strategy(id, opts)
       end
 
       # Disable several strategies
@@ -1187,7 +1187,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesDisableManyOutcome]
       def disable_many(ids_input, opts = {})
-        @api.strategies_disable_many(ids_input, opts)
+        @api.disable_strategies(ids_input, opts)
       end
 
       # Enable a strategy
@@ -1198,7 +1198,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesEnableOutcome]
       def enable(id, opts = {})
-        @api.strategies_enable(id, opts)
+        @api.enable_strategy(id, opts)
       end
 
       # Enable several strategies
@@ -1209,7 +1209,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesEnableManyOutcome]
       def enable_many(ids_input, opts = {})
-        @api.strategies_enable_many(ids_input, opts)
+        @api.enable_strategies(ids_input, opts)
       end
 
       # Get a strategy
@@ -1218,7 +1218,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Strategy]
       def get(id, opts = {})
-        @api.strategies_get(id, opts)
+        @api.get_strategy(id, opts)
       end
 
       # Get a strategy webhook address
@@ -1227,7 +1227,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [WebhookUrl]
       def get_webhook(id, opts = {})
-        @api.strategies_webhook_get(id, opts)
+        @api.get_strategy_webhook(id, opts)
       end
 
       # Give accounts access to a strategy
@@ -1239,7 +1239,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesAccessGrantOutcome]
       def grant_access(id, grant_strategy_access_input, opts = {})
-        @api.strategies_access_grant(id, grant_strategy_access_input, opts)
+        @api.grant_strategy_access(id, grant_strategy_access_input, opts)
       end
 
       # List strategies
@@ -1259,7 +1259,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [StrategyList]
       def list(opts = {})
-        @api.strategies_list(opts)
+        @api.list_strategies(opts)
       end
 
       # List the accounts that have access to a strategy
@@ -1270,7 +1270,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [StrategyAccessList]
       def list_access(id, opts = {})
-        @api.strategies_access_list(id, opts)
+        @api.list_strategy_access(id, opts)
       end
 
       # Rotate a strategy webhook address
@@ -1281,7 +1281,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [StrategiesWebhookRotateOutcome]
       def rotate_webhook(id, opts = {})
-        @api.strategies_webhook_rotate(id, opts)
+        @api.rotate_strategy_webhook(id, opts)
       end
 
       # Update a strategy
@@ -1293,7 +1293,7 @@ module TradersPost
       # @option opts [UpdateStrategyInput] :update_strategy_input
       # @return [StrategiesUpdateOutcome]
       def update(id, opts = {})
-        @api.strategies_update(id, opts)
+        @api.update_strategy(id, opts)
       end
     end
 
@@ -1309,7 +1309,7 @@ module TradersPost
       # @option opts [CreateStreamingSessionInput] :create_streaming_session_input
       # @return [StreamingSession]
       def open(opts = {})
-        @api.streaming_sessions_create(opts)
+        @api.create_streaming_session(opts)
       end
     end
 
@@ -1326,7 +1326,7 @@ module TradersPost
       # @option opts [CheckLiveReadinessInput] :check_live_readiness_input
       # @return [LiveReadiness]
       def check_live_readiness(id, opts = {})
-        @api.subscriptions_live_readiness_check(id, opts)
+        @api.check_subscription_live_readiness(id, opts)
       end
 
       # Check the futures contracts of the subscriptions
@@ -1335,7 +1335,7 @@ module TradersPost
       # @option opts [String] :subscription_id Only the tickers of this subscription. Left out, the tickers of every subscription of the account.
       # @return [TickerRolloverCheck]
       def check_ticker_rollover(opts = {})
-        @api.subscriptions_ticker_rollover_check(opts)
+        @api.check_subscription_ticker_rollover(opts)
       end
 
       # Create a subscription
@@ -1346,7 +1346,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsCreatePreviewed]
       def create(create_subscription_input, opts = {})
-        @api.subscriptions_create(create_subscription_input, opts)
+        @api.create_subscription(create_subscription_input, opts)
       end
 
       # Delete a subscription
@@ -1357,7 +1357,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsDeleteOutcome]
       def delete(id, opts = {})
-        @api.subscriptions_delete(id, opts)
+        @api.delete_subscription(id, opts)
       end
 
       # Delete several subscriptions
@@ -1368,7 +1368,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsDeleteManyOutcome]
       def delete_many(ids_input, opts = {})
-        @api.subscriptions_delete_many(ids_input, opts)
+        @api.delete_subscriptions(ids_input, opts)
       end
 
       # Disable a subscription
@@ -1379,7 +1379,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsDisableOutcome]
       def disable(id, opts = {})
-        @api.subscriptions_disable(id, opts)
+        @api.disable_subscription(id, opts)
       end
 
       # Disable several subscriptions
@@ -1390,7 +1390,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsDisableManyOutcome]
       def disable_many(ids_input, opts = {})
-        @api.subscriptions_disable_many(ids_input, opts)
+        @api.disable_subscriptions(ids_input, opts)
       end
 
       # Enable a subscription
@@ -1401,7 +1401,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsEnableOutcome]
       def enable(id, opts = {})
-        @api.subscriptions_enable(id, opts)
+        @api.enable_subscription(id, opts)
       end
 
       # Enable several subscriptions
@@ -1412,7 +1412,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [SubscriptionsEnableManyOutcome]
       def enable_many(ids_input, opts = {})
-        @api.subscriptions_enable_many(ids_input, opts)
+        @api.enable_subscriptions(ids_input, opts)
       end
 
       # Get a subscription
@@ -1421,7 +1421,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Subscription]
       def get(id, opts = {})
-        @api.subscriptions_get(id, opts)
+        @api.get_subscription(id, opts)
       end
 
       # List subscriptions
@@ -1442,7 +1442,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [SubscriptionList]
       def list(opts = {})
-        @api.subscriptions_list(opts)
+        @api.list_subscriptions(opts)
       end
 
       # Update a subscription
@@ -1454,7 +1454,7 @@ module TradersPost
       # @option opts [UpdateSubscriptionInput] :update_subscription_input
       # @return [SubscriptionsUpdateOutcome]
       def update(id, opts = {})
-        @api.subscriptions_update(id, opts)
+        @api.update_subscription(id, opts)
       end
     end
 
@@ -1470,7 +1470,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Ticker]
       def get(id, opts = {})
-        @api.tickers_get(id, opts)
+        @api.get_ticker(id, opts)
       end
 
       # List tickers
@@ -1486,7 +1486,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [TickerList]
       def list(opts = {})
-        @api.tickers_list(opts)
+        @api.list_tickers(opts)
       end
     end
 
@@ -1504,7 +1504,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [TradesApproveOutcome]
       def approve(id, opts = {})
-        @api.trades_approve(id, opts)
+        @api.approve_trade(id, opts)
       end
 
       # Get a trade
@@ -1513,7 +1513,7 @@ module TradersPost
       # @param [Hash] opts the optional parameters
       # @return [Trade]
       def get(id, opts = {})
-        @api.trades_get(id, opts)
+        @api.get_trade(id, opts)
       end
 
       # List trades
@@ -1536,7 +1536,7 @@ module TradersPost
       # @option opts [String] :cursor The cursor a previous page returned as `next_cursor`.
       # @return [TradeList]
       def list(opts = {})
-        @api.trades_list(opts)
+        @api.list_trades(opts)
       end
 
       # Mark a trade as read
@@ -1547,7 +1547,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [TradesMarkReadOutcome]
       def mark_read(id, opts = {})
-        @api.trades_mark_read(id, opts)
+        @api.mark_trade_read(id, opts)
       end
 
       # Reject a trade
@@ -1558,7 +1558,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [TradesRejectOutcome]
       def reject(id, opts = {})
-        @api.trades_reject(id, opts)
+        @api.reject_trade(id, opts)
       end
 
       # Retry a trade
@@ -1569,7 +1569,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [TradesRetryOutcome]
       def retry(id, opts = {})
-        @api.trades_retry(id, opts)
+        @api.retry_trade(id, opts)
       end
 
       # Take a trade out of the queue
@@ -1580,7 +1580,7 @@ module TradersPost
       # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly `true`, `false`, `1` or `0`; any other value is `422` `validation_failed`. (default to false)
       # @return [TradesUnqueueOutcome]
       def unqueue(id, opts = {})
-        @api.trades_unqueue(id, opts)
+        @api.unqueue_trade(id, opts)
       end
 
       # Update a trade
@@ -1592,7 +1592,7 @@ module TradersPost
       # @option opts [UpdateTradeInput] :update_trade_input
       # @return [TradesUpdateOutcome]
       def update(id, opts = {})
-        @api.trades_update(id, opts)
+        @api.update_trade(id, opts)
       end
     end
   end

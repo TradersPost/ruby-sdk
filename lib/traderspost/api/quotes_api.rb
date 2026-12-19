@@ -27,8 +27,8 @@ module TradersPost
     # @option opts [TickerAssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index (the index itself, such as SPX), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Quote]
-    def connection_accounts_quotes_get(id, symbol, opts = {})
-      data, _status_code, _headers = connection_accounts_quotes_get_with_http_info(id, symbol, opts)
+    def get_connection_account_quote(id, symbol, opts = {})
+      data, _status_code, _headers = get_connection_account_quote_with_http_info(id, symbol, opts)
       data
     end
 
@@ -40,25 +40,25 @@ module TradersPost
     # @option opts [TickerAssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index (the index itself, such as SPX), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Array<(Quote, Integer, Hash)>] Quote data, response status code and response headers
-    def connection_accounts_quotes_get_with_http_info(id, symbol, opts = {})
+    def get_connection_account_quote_with_http_info(id, symbol, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: QuotesApi.connection_accounts_quotes_get ...'
+        @api_client.config.logger.debug 'Calling API: QuotesApi.get_connection_account_quote ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling QuotesApi.connection_accounts_quotes_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling QuotesApi.get_connection_account_quote"
       end
       # verify the required parameter 'symbol' is set
       if @api_client.config.client_side_validation && symbol.nil?
-        fail ArgumentError, "Missing the required parameter 'symbol' when calling QuotesApi.connection_accounts_quotes_get"
+        fail ArgumentError, "Missing the required parameter 'symbol' when calling QuotesApi.get_connection_account_quote"
       end
       if @api_client.config.client_side_validation && symbol.to_s.length > 64
-        fail ArgumentError, 'invalid value for "symbol" when calling QuotesApi.connection_accounts_quotes_get, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "symbol" when calling QuotesApi.get_connection_account_quote, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && symbol !~ pattern
-        fail ArgumentError, "invalid value for 'symbol' when calling QuotesApi.connection_accounts_quotes_get, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'symbol' when calling QuotesApi.get_connection_account_quote, must conform to the pattern #{pattern}."
       end
 
       # resource path
@@ -88,7 +88,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"QuotesApi.connection_accounts_quotes_get",
+        :operation => :"QuotesApi.get_connection_account_quote",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -99,7 +99,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: QuotesApi#connection_accounts_quotes_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: QuotesApi#get_connection_account_quote\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -112,8 +112,8 @@ module TradersPost
     # @option opts [TickerAssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index (the index itself, such as SPX), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [QuoteList]
-    def connection_accounts_quotes_list(id, symbols, opts = {})
-      data, _status_code, _headers = connection_accounts_quotes_list_with_http_info(id, symbols, opts)
+    def list_connection_account_quotes(id, symbols, opts = {})
+      data, _status_code, _headers = list_connection_account_quotes_with_http_info(id, symbols, opts)
       data
     end
 
@@ -125,25 +125,25 @@ module TradersPost
     # @option opts [TickerAssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index (the index itself, such as SPX), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @return [Array<(QuoteList, Integer, Hash)>] QuoteList data, response status code and response headers
-    def connection_accounts_quotes_list_with_http_info(id, symbols, opts = {})
+    def list_connection_account_quotes_with_http_info(id, symbols, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: QuotesApi.connection_accounts_quotes_list ...'
+        @api_client.config.logger.debug 'Calling API: QuotesApi.list_connection_account_quotes ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling QuotesApi.connection_accounts_quotes_list"
+        fail ArgumentError, "Missing the required parameter 'id' when calling QuotesApi.list_connection_account_quotes"
       end
       # verify the required parameter 'symbols' is set
       if @api_client.config.client_side_validation && symbols.nil?
-        fail ArgumentError, "Missing the required parameter 'symbols' when calling QuotesApi.connection_accounts_quotes_list"
+        fail ArgumentError, "Missing the required parameter 'symbols' when calling QuotesApi.list_connection_account_quotes"
       end
       if @api_client.config.client_side_validation && symbols.to_s.length > 4000
-        fail ArgumentError, 'invalid value for "symbols" when calling QuotesApi.connection_accounts_quotes_list, the character length must be smaller than or equal to 4000.'
+        fail ArgumentError, 'invalid value for "symbols" when calling QuotesApi.list_connection_account_quotes, the character length must be smaller than or equal to 4000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && symbols !~ pattern
-        fail ArgumentError, "invalid value for 'symbols' when calling QuotesApi.connection_accounts_quotes_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'symbols' when calling QuotesApi.list_connection_account_quotes, must conform to the pattern #{pattern}."
       end
 
       # resource path
@@ -173,7 +173,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"QuotesApi.connection_accounts_quotes_list",
+        :operation => :"QuotesApi.list_connection_account_quotes",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -184,7 +184,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: QuotesApi#connection_accounts_quotes_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: QuotesApi#list_connection_account_quotes\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

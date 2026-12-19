@@ -24,8 +24,8 @@ module TradersPost
     # @param id [String] The id of the ticker.
     # @param [Hash] opts the optional parameters
     # @return [Ticker]
-    def tickers_get(id, opts = {})
-      data, _status_code, _headers = tickers_get_with_http_info(id, opts)
+    def get_ticker(id, opts = {})
+      data, _status_code, _headers = get_ticker_with_http_info(id, opts)
       data
     end
 
@@ -34,13 +34,13 @@ module TradersPost
     # @param id [String] The id of the ticker.
     # @param [Hash] opts the optional parameters
     # @return [Array<(Ticker, Integer, Hash)>] Ticker data, response status code and response headers
-    def tickers_get_with_http_info(id, opts = {})
+    def get_ticker_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TickersApi.tickers_get ...'
+        @api_client.config.logger.debug 'Calling API: TickersApi.get_ticker ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TickersApi.tickers_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TickersApi.get_ticker"
       end
       # resource path
       local_var_path = '/v1/tickers/{id}'.sub('{id}', CGI.escape(id.to_s))
@@ -66,7 +66,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TickersApi.tickers_get",
+        :operation => :"TickersApi.get_ticker",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -77,7 +77,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TickersApi#tickers_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TickersApi#get_ticker\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -94,8 +94,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [TickerList]
-    def tickers_list(opts = {})
-      data, _status_code, _headers = tickers_list_with_http_info(opts)
+    def list_tickers(opts = {})
+      data, _status_code, _headers = list_tickers_with_http_info(opts)
       data
     end
 
@@ -111,34 +111,34 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(TickerList, Integer, Hash)>] TickerList data, response status code and response headers
-    def tickers_list_with_http_info(opts = {})
+    def list_tickers_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TickersApi.tickers_list ...'
+        @api_client.config.logger.debug 'Calling API: TickersApi.list_tickers ...'
       end
       if @api_client.config.client_side_validation && !opts[:'query'].nil? && opts[:'query'].to_s.length > 40
-        fail ArgumentError, 'invalid value for "opts[:"query"]" when calling TickersApi.tickers_list, the character length must be smaller than or equal to 40.'
+        fail ArgumentError, 'invalid value for "opts[:"query"]" when calling TickersApi.list_tickers, the character length must be smaller than or equal to 40.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'query'].nil? && opts[:'query'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"query\"]' when calling TickersApi.tickers_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"query\"]' when calling TickersApi.list_tickers, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'connection_account_id'].nil? && opts[:'connection_account_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"connection_account_id\"]' when calling TickersApi.tickers_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"connection_account_id\"]' when calling TickersApi.list_tickers, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TickersApi.tickers_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TickersApi.list_tickers, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TickersApi.tickers_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TickersApi.list_tickers, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling TickersApi.tickers_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling TickersApi.list_tickers, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -173,7 +173,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TickersApi.tickers_list",
+        :operation => :"TickersApi.list_tickers",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -184,7 +184,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TickersApi#tickers_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TickersApi#list_tickers\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

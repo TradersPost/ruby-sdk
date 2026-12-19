@@ -19,91 +19,6 @@ module TradersPost
     def initialize(api_client = ApiClient.default)
       @api_client = api_client
     end
-    # Close a position of a connection account
-    # Closes the open position of the account in one symbol by sending the exit order to the broker, and answers with the position and the order as the `result`. An exit order the broker accepted is always a 200, never an error. The exit order is not read back, so its `status` is `submitted` and its fills are empty until you read the order: do not close again. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the request started, the key stays used, and the same key is then refused with 409: read the orders and positions first, and only if the position is still open send it again with a new key. A refusal before anything was sent (an account, mode or position that is not there, a broker that could not be read) says so and still keeps the key. A close of a position that another request is closing at the same moment (with another key or none) sends nothing and answers 409 `position_close_in_progress`; the other close may still place its exit order, so read the orders and positions first. A close that already finished does not stop a second one: a position whose exit order is still open (sent outside the market hours) is still open, and closing it again sends another exit order. With `dry_run=true` it finds the position a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit. The symbol is written in any form a signal ticker takes (`BTCUSD`, `BTC-USD` and `BTC%2FUSD` are the same crypto pair); a path that is no symbol is a 422 `invalid_symbol`. Send `asset_class` when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
-    # @param id [String] The id of the connection account.
-    # @param symbol [String] The symbol of the position, in any form a signal ticker accepts.
-    # @param [Hash] opts the optional parameters
-    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [ConnectionAccountsPositionsCloseOutcome]
-    def connection_accounts_positions_close(id, symbol, opts = {})
-      data, _status_code, _headers = connection_accounts_positions_close_with_http_info(id, symbol, opts)
-      data
-    end
-
-    # Close a position of a connection account
-    # Closes the open position of the account in one symbol by sending the exit order to the broker, and answers with the position and the order as the &#x60;result&#x60;. An exit order the broker accepted is always a 200, never an error. The exit order is not read back, so its &#x60;status&#x60; is &#x60;submitted&#x60; and its fills are empty until you read the order: do not close again. It needs the write scope of the side the account trades in (&#x60;write:trading:paper&#x60; or &#x60;write:trading:live&#x60;). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the request started, the key stays used, and the same key is then refused with 409: read the orders and positions first, and only if the position is still open send it again with a new key. A refusal before anything was sent (an account, mode or position that is not there, a broker that could not be read) says so and still keeps the key. A close of a position that another request is closing at the same moment (with another key or none) sends nothing and answers 409 &#x60;position_close_in_progress&#x60;; the other close may still place its exit order, so read the orders and positions first. A close that already finished does not stop a second one: a position whose exit order is still open (sent outside the market hours) is still open, and closing it again sends another exit order. With &#x60;dry_run&#x3D;true&#x60; it finds the position a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit. The symbol is written in any form a signal ticker takes (&#x60;BTCUSD&#x60;, &#x60;BTC-USD&#x60; and &#x60;BTC%2FUSD&#x60; are the same crypto pair); a path that is no symbol is a 422 &#x60;invalid_symbol&#x60;. Send &#x60;asset_class&#x60; when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;.
-    # @param id [String] The id of the connection account.
-    # @param symbol [String] The symbol of the position, in any form a signal ticker accepts.
-    # @param [Hash] opts the optional parameters
-    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
-    # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
-    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
-    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
-    # @return [Array<(ConnectionAccountsPositionsCloseOutcome, Integer, Hash)>] ConnectionAccountsPositionsCloseOutcome data, response status code and response headers
-    def connection_accounts_positions_close_with_http_info(id, symbol, opts = {})
-      if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: PositionsApi.connection_accounts_positions_close ...'
-      end
-      # verify the required parameter 'id' is set
-      if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.connection_accounts_positions_close"
-      end
-      # verify the required parameter 'symbol' is set
-      if @api_client.config.client_side_validation && symbol.nil?
-        fail ArgumentError, "Missing the required parameter 'symbol' when calling PositionsApi.connection_accounts_positions_close"
-      end
-      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling PositionsApi.connection_accounts_positions_close, the character length must be smaller than or equal to 255.'
-      end
-
-      # resource path
-      local_var_path = '/v1/connection-accounts/{id}/positions/{symbol}'.sub('{id}', CGI.escape(id.to_s)).sub('{symbol}', CGI.escape(symbol.to_s))
-
-      # query parameters
-      query_params = opts[:query_params] || {}
-      query_params[:'mode'] = opts[:'mode'] if !opts[:'mode'].nil?
-      query_params[:'asset_class'] = opts[:'asset_class'] if !opts[:'asset_class'].nil?
-      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
-
-      # header parameters
-      header_params = opts[:header_params] || {}
-      # HTTP header 'Accept' (if needed)
-      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
-      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
-
-      # form parameters
-      form_params = opts[:form_params] || {}
-
-      # http body (model)
-      post_body = opts[:debug_body]
-
-      # return_type
-      return_type = opts[:debug_return_type] || 'ConnectionAccountsPositionsCloseOutcome'
-
-      # auth_names
-      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
-
-      new_options = opts.merge(
-        :operation => :"PositionsApi.connection_accounts_positions_close",
-        :header_params => header_params,
-        :query_params => query_params,
-        :form_params => form_params,
-        :body => post_body,
-        :auth_names => auth_names,
-        :return_type => return_type
-      )
-
-      data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
-      if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: PositionsApi#connection_accounts_positions_close\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
-      end
-      return data, status_code, headers
-    end
-
     # Close every position of a connection account
     # Closes every open position of the account, or only the positions in the `symbols` and `asset_classes` you name (both given: a position must match both; a list that is sent but empty is a 422, never read as every position; a filter that matches no open position closes nothing and answers `applied`), by sending a market exit order to the broker for each, as the close-all of the positions page does. A broker with one call that closes everything gets that one call when no filter is sent, whatever the number of positions. Any other broker is sent one request per position, all started together before any answer is read, and more than 5 matching positions is a 422 `too_many_positions` with nothing sent: send `symbols` to close fewer at a time (a dry run is refused the same way). A close-everything call at a broker with the one call is a 409 `position_close_in_progress`, with nothing sent, when another request is closing one of the positions at the moment. It answers with the exit orders sent in `closed` and the positions that got none in `failed`; a position the broker refuses, or a request that fails, does not stop the rest. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the requests started, the key stays used, and the same key is then refused with 409: read the orders and positions first. A position in `failed` with `may_have_been_sent` false got no exit order and is still open; with `may_have_been_sent` true the request failed and its exit order may still have been placed, so read the orders before closing it again with `DELETE /v1/connection-accounts/{id}/positions/{symbol}`. A position that another request is closing at the same moment gets no exit order from this one and is listed in `failed` with `may_have_been_sent` true, as the other close may place one. If an error stops the close half way the answer is still 200 with `stopped` true: `closed` holds the exit orders sent, `unknown_symbols` the symbols whose exit order may have been placed and `not_attempted_symbols` those never tried; the key stays used. An exit order the broker accepted is not a fill: read the orders and positions to confirm. With `dry_run=true` it lists the positions a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
     # @param id [String] The id of the connection account.
@@ -114,8 +29,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [ConnectionAccountsPositionsCloseAllOutcome]
-    def connection_accounts_positions_close_all(id, opts = {})
-      data, _status_code, _headers = connection_accounts_positions_close_all_with_http_info(id, opts)
+    def close_all_connection_account_positions(id, opts = {})
+      data, _status_code, _headers = close_all_connection_account_positions_with_http_info(id, opts)
       data
     end
 
@@ -129,34 +44,34 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(ConnectionAccountsPositionsCloseAllOutcome, Integer, Hash)>] ConnectionAccountsPositionsCloseAllOutcome data, response status code and response headers
-    def connection_accounts_positions_close_all_with_http_info(id, opts = {})
+    def close_all_connection_account_positions_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: PositionsApi.connection_accounts_positions_close_all ...'
+        @api_client.config.logger.debug 'Calling API: PositionsApi.close_all_connection_account_positions ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.connection_accounts_positions_close_all"
+        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.close_all_connection_account_positions"
       end
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'].to_s.length > 4000
-        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling PositionsApi.connection_accounts_positions_close_all, the character length must be smaller than or equal to 4000.'
+        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling PositionsApi.close_all_connection_account_positions, the character length must be smaller than or equal to 4000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling PositionsApi.connection_accounts_positions_close_all, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling PositionsApi.close_all_connection_account_positions, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'].to_s.length > 200
-        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling PositionsApi.connection_accounts_positions_close_all, the character length must be smaller than or equal to 200.'
+        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling PositionsApi.close_all_connection_account_positions, the character length must be smaller than or equal to 200.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling PositionsApi.connection_accounts_positions_close_all, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling PositionsApi.close_all_connection_account_positions, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling PositionsApi.connection_accounts_positions_close_all, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling PositionsApi.close_all_connection_account_positions, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -188,7 +103,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"PositionsApi.connection_accounts_positions_close_all",
+        :operation => :"PositionsApi.close_all_connection_account_positions",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -199,7 +114,92 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: PositionsApi#connection_accounts_positions_close_all\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: PositionsApi#close_all_connection_account_positions\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+      end
+      return data, status_code, headers
+    end
+
+    # Close a position of a connection account
+    # Closes the open position of the account in one symbol by sending the exit order to the broker, and answers with the position and the order as the `result`. An exit order the broker accepted is always a 200, never an error. The exit order is not read back, so its `status` is `submitted` and its fills are empty until you read the order: do not close again. It needs the write scope of the side the account trades in (`write:trading:paper` or `write:trading:live`). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the request started, the key stays used, and the same key is then refused with 409: read the orders and positions first, and only if the position is still open send it again with a new key. A refusal before anything was sent (an account, mode or position that is not there, a broker that could not be read) says so and still keeps the key. A close of a position that another request is closing at the same moment (with another key or none) sends nothing and answers 409 `position_close_in_progress`; the other close may still place its exit order, so read the orders and positions first. A close that already finished does not stop a second one: a position whose exit order is still open (sent outside the market hours) is still open, and closing it again sends another exit order. With `dry_run=true` it finds the position a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit. The symbol is written in any form a signal ticker takes (`BTCUSD`, `BTC-USD` and `BTC%2FUSD` are the same crypto pair); a path that is no symbol is a 422 `invalid_symbol`. Send `asset_class` when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
+    # @param id [String] The id of the connection account.
+    # @param symbol [String] The symbol of the position, in any form a signal ticker accepts.
+    # @param [Hash] opts the optional parameters
+    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
+    # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [ConnectionAccountsPositionsCloseOutcome]
+    def close_connection_account_position(id, symbol, opts = {})
+      data, _status_code, _headers = close_connection_account_position_with_http_info(id, symbol, opts)
+      data
+    end
+
+    # Close a position of a connection account
+    # Closes the open position of the account in one symbol by sending the exit order to the broker, and answers with the position and the order as the &#x60;result&#x60;. An exit order the broker accepted is always a 200, never an error. The exit order is not read back, so its &#x60;status&#x60; is &#x60;submitted&#x60; and its fills are empty until you read the order: do not close again. It needs the write scope of the side the account trades in (&#x60;write:trading:paper&#x60; or &#x60;write:trading:live&#x60;). The Idempotency-Key is optional: send one when you may retry. **It is never retried.** Whatever the failure was after the request started, the key stays used, and the same key is then refused with 409: read the orders and positions first, and only if the position is still open send it again with a new key. A refusal before anything was sent (an account, mode or position that is not there, a broker that could not be read) says so and still keeps the key. A close of a position that another request is closing at the same moment (with another key or none) sends nothing and answers 409 &#x60;position_close_in_progress&#x60;; the other close may still place its exit order, so read the orders and positions first. A close that already finished does not stop a second one: a position whose exit order is still open (sent outside the market hours) is still open, and closing it again sends another exit order. With &#x60;dry_run&#x3D;true&#x60; it finds the position a close would act on and sends nothing; a dry run needs no key and, as it reads the broker, counts against the broker read rate limit. The symbol is written in any form a signal ticker takes (&#x60;BTCUSD&#x60;, &#x60;BTC-USD&#x60; and &#x60;BTC%2FUSD&#x60; are the same crypto pair); a path that is no symbol is a 422 &#x60;invalid_symbol&#x60;. Send &#x60;asset_class&#x60; when the symbol alone is ambiguous (ES is a stock and a futures root): the position is then read in that class only.  Needs, by what the call acts on, one of: &#x60;write:trading:paper&#x60;; &#x60;write:trading:live&#x60;.
+    # @param id [String] The id of the connection account.
+    # @param symbol [String] The symbol of the position, in any form a signal ticker accepts.
+    # @param [Hash] opts the optional parameters
+    # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
+    # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
+    # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure of this call, whatever it says, keeps the key, and the same key is then refused with 409: the call may have reached the broker. Read the state, and only then send the change again with a new key.
+    # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
+    # @return [Array<(ConnectionAccountsPositionsCloseOutcome, Integer, Hash)>] ConnectionAccountsPositionsCloseOutcome data, response status code and response headers
+    def close_connection_account_position_with_http_info(id, symbol, opts = {})
+      if @api_client.config.debugging
+        @api_client.config.logger.debug 'Calling API: PositionsApi.close_connection_account_position ...'
+      end
+      # verify the required parameter 'id' is set
+      if @api_client.config.client_side_validation && id.nil?
+        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.close_connection_account_position"
+      end
+      # verify the required parameter 'symbol' is set
+      if @api_client.config.client_side_validation && symbol.nil?
+        fail ArgumentError, "Missing the required parameter 'symbol' when calling PositionsApi.close_connection_account_position"
+      end
+      if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling PositionsApi.close_connection_account_position, the character length must be smaller than or equal to 255.'
+      end
+
+      # resource path
+      local_var_path = '/v1/connection-accounts/{id}/positions/{symbol}'.sub('{id}', CGI.escape(id.to_s)).sub('{symbol}', CGI.escape(symbol.to_s))
+
+      # query parameters
+      query_params = opts[:query_params] || {}
+      query_params[:'mode'] = opts[:'mode'] if !opts[:'mode'].nil?
+      query_params[:'asset_class'] = opts[:'asset_class'] if !opts[:'asset_class'].nil?
+      query_params[:'dry_run'] = opts[:'dry_run'] if !opts[:'dry_run'].nil?
+
+      # header parameters
+      header_params = opts[:header_params] || {}
+      # HTTP header 'Accept' (if needed)
+      header_params['Accept'] = @api_client.select_header_accept(['application/json', 'application/problem+json']) unless header_params['Accept']
+      header_params[:'Idempotency-Key'] = opts[:'idempotency_key'] if !opts[:'idempotency_key'].nil?
+
+      # form parameters
+      form_params = opts[:form_params] || {}
+
+      # http body (model)
+      post_body = opts[:debug_body]
+
+      # return_type
+      return_type = opts[:debug_return_type] || 'ConnectionAccountsPositionsCloseOutcome'
+
+      # auth_names
+      auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
+
+      new_options = opts.merge(
+        :operation => :"PositionsApi.close_connection_account_position",
+        :header_params => header_params,
+        :query_params => query_params,
+        :form_params => form_params,
+        :body => post_body,
+        :auth_names => auth_names,
+        :return_type => return_type
+      )
+
+      data, status_code, headers = @api_client.call_api(:DELETE, local_var_path, new_options)
+      if @api_client.config.debugging
+        @api_client.config.logger.debug "API called: PositionsApi#close_connection_account_position\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -212,8 +212,8 @@ module TradersPost
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @return [Position]
-    def connection_accounts_positions_get(id, symbol, opts = {})
-      data, _status_code, _headers = connection_accounts_positions_get_with_http_info(id, symbol, opts)
+    def get_connection_account_position(id, symbol, opts = {})
+      data, _status_code, _headers = get_connection_account_position_with_http_info(id, symbol, opts)
       data
     end
 
@@ -225,17 +225,17 @@ module TradersPost
     # @option opts [TradingMode] :mode Which side of the connection account to use: &#x60;paper&#x60; or &#x60;live&#x60;. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out.
     # @option opts [AssetClass] :asset_class Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol.
     # @return [Array<(Position, Integer, Hash)>] Position data, response status code and response headers
-    def connection_accounts_positions_get_with_http_info(id, symbol, opts = {})
+    def get_connection_account_position_with_http_info(id, symbol, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: PositionsApi.connection_accounts_positions_get ...'
+        @api_client.config.logger.debug 'Calling API: PositionsApi.get_connection_account_position ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.connection_accounts_positions_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.get_connection_account_position"
       end
       # verify the required parameter 'symbol' is set
       if @api_client.config.client_side_validation && symbol.nil?
-        fail ArgumentError, "Missing the required parameter 'symbol' when calling PositionsApi.connection_accounts_positions_get"
+        fail ArgumentError, "Missing the required parameter 'symbol' when calling PositionsApi.get_connection_account_position"
       end
       # resource path
       local_var_path = '/v1/connection-accounts/{id}/positions/{symbol}'.sub('{id}', CGI.escape(id.to_s)).sub('{symbol}', CGI.escape(symbol.to_s))
@@ -263,7 +263,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"PositionsApi.connection_accounts_positions_get",
+        :operation => :"PositionsApi.get_connection_account_position",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -274,7 +274,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: PositionsApi#connection_accounts_positions_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: PositionsApi#get_connection_account_position\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -290,8 +290,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [PositionList]
-    def connection_accounts_positions_list(id, opts = {})
-      data, _status_code, _headers = connection_accounts_positions_list_with_http_info(id, opts)
+    def list_connection_account_positions(id, opts = {})
+      data, _status_code, _headers = list_connection_account_positions_with_http_info(id, opts)
       data
     end
 
@@ -306,30 +306,30 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(PositionList, Integer, Hash)>] PositionList data, response status code and response headers
-    def connection_accounts_positions_list_with_http_info(id, opts = {})
+    def list_connection_account_positions_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: PositionsApi.connection_accounts_positions_list ...'
+        @api_client.config.logger.debug 'Calling API: PositionsApi.list_connection_account_positions ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.connection_accounts_positions_list"
+        fail ArgumentError, "Missing the required parameter 'id' when calling PositionsApi.list_connection_account_positions"
       end
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'].to_s.length > 4000
-        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling PositionsApi.connection_accounts_positions_list, the character length must be smaller than or equal to 4000.'
+        fail ArgumentError, 'invalid value for "opts[:"symbols"]" when calling PositionsApi.list_connection_account_positions, the character length must be smaller than or equal to 4000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbols'].nil? && opts[:'symbols'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling PositionsApi.connection_accounts_positions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbols\"]' when calling PositionsApi.list_connection_account_positions, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'].to_s.length > 200
-        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling PositionsApi.connection_accounts_positions_list, the character length must be smaller than or equal to 200.'
+        fail ArgumentError, 'invalid value for "opts[:"asset_classes"]" when calling PositionsApi.list_connection_account_positions, the character length must be smaller than or equal to 200.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'asset_classes'].nil? && opts[:'asset_classes'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling PositionsApi.connection_accounts_positions_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"asset_classes\"]' when calling PositionsApi.list_connection_account_positions, must conform to the pattern #{pattern}."
       end
 
       allowable_values = ["DAI", "EUR", "GBP", "USD", "USDC", "USDT", "BTC", "ETH", "XBT", "CAD", "JPY", "AUD", "SGD", "CHF", "BRZ", "DOT", "XRP", "AED", "PYUSD", "USD4", "BUSD", "UST", "BNB", "TUSD", "TRX", "TRY", "ZAR", "IDRT", "UAH", "BRL", "DOGE", "PLN", "RON", "ARS", "FDUSD", "AEUR", "MXN", "CZK", "COP", "USC", "CRO", "SOL"]
@@ -337,15 +337,15 @@ module TradersPost
         fail ArgumentError, "invalid value for \"quote_currency\", must be one of #{allowable_values}"
       end
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling PositionsApi.connection_accounts_positions_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling PositionsApi.list_connection_account_positions, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling PositionsApi.connection_accounts_positions_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling PositionsApi.list_connection_account_positions, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling PositionsApi.connection_accounts_positions_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling PositionsApi.list_connection_account_positions, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -378,7 +378,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"PositionsApi.connection_accounts_positions_list",
+        :operation => :"PositionsApi.list_connection_account_positions",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -389,7 +389,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: PositionsApi#connection_accounts_positions_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: PositionsApi#list_connection_account_positions\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

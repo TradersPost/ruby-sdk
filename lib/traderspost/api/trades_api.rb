@@ -26,8 +26,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [TradesApproveOutcome]
-    def trades_approve(id, opts = {})
-      data, _status_code, _headers = trades_approve_with_http_info(id, opts)
+    def approve_trade(id, opts = {})
+      data, _status_code, _headers = approve_trade_with_http_info(id, opts)
       data
     end
 
@@ -38,16 +38,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(TradesApproveOutcome, Integer, Hash)>] TradesApproveOutcome data, response status code and response headers
-    def trades_approve_with_http_info(id, opts = {})
+    def approve_trade_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_approve ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.approve_trade ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_approve"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.approve_trade"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.trades_approve, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.approve_trade, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -76,7 +76,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_approve",
+        :operation => :"TradesApi.approve_trade",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -87,7 +87,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_approve\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#approve_trade\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -97,8 +97,8 @@ module TradersPost
     # @param id [String] The id of the trade.
     # @param [Hash] opts the optional parameters
     # @return [Trade]
-    def trades_get(id, opts = {})
-      data, _status_code, _headers = trades_get_with_http_info(id, opts)
+    def get_trade(id, opts = {})
+      data, _status_code, _headers = get_trade_with_http_info(id, opts)
       data
     end
 
@@ -107,13 +107,13 @@ module TradersPost
     # @param id [String] The id of the trade.
     # @param [Hash] opts the optional parameters
     # @return [Array<(Trade, Integer, Hash)>] Trade data, response status code and response headers
-    def trades_get_with_http_info(id, opts = {})
+    def get_trade_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_get ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.get_trade ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_get"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.get_trade"
       end
       # resource path
       local_var_path = '/v1/trades/{id}'.sub('{id}', CGI.escape(id.to_s))
@@ -139,7 +139,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_get",
+        :operation => :"TradesApi.get_trade",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -150,7 +150,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_get\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#get_trade\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -174,8 +174,8 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [TradeList]
-    def trades_list(opts = {})
-      data, _status_code, _headers = trades_list_with_http_info(opts)
+    def list_trades(opts = {})
+      data, _status_code, _headers = list_trades_with_http_info(opts)
       data
     end
 
@@ -198,81 +198,81 @@ module TradersPost
     # @option opts [Integer] :limit How many items one page holds. (default to 25)
     # @option opts [String] :cursor The cursor a previous page returned as &#x60;next_cursor&#x60;.
     # @return [Array<(TradeList, Integer, Hash)>] TradeList data, response status code and response headers
-    def trades_list_with_http_info(opts = {})
+    def list_trades_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_list ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.list_trades ...'
       end
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'id'].nil? && opts[:'id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"id\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"id\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'connection_account_id'].nil? && opts[:'connection_account_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"connection_account_id\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"connection_account_id\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'strategy_id'].nil? && opts[:'strategy_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"strategy_id\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"strategy_id\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'subscription_id'].nil? && opts[:'subscription_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"subscription_id\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"subscription_id\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       pattern = Regexp.new(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
       if @api_client.config.client_side_validation && !opts[:'signal_id'].nil? && opts[:'signal_id'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"signal_id\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"signal_id\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'].to_s.length > 64
-        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling TradesApi.trades_list, the character length must be smaller than or equal to 64.'
+        fail ArgumentError, 'invalid value for "opts[:"symbol"]" when calling TradesApi.list_trades, the character length must be smaller than or equal to 64.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'symbol'].nil? && opts[:'symbol'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"symbol\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'start'].nil? && opts[:'start'].to_s.length > 40
-        fail ArgumentError, 'invalid value for "opts[:"start"]" when calling TradesApi.trades_list, the character length must be smaller than or equal to 40.'
+        fail ArgumentError, 'invalid value for "opts[:"start"]" when calling TradesApi.list_trades, the character length must be smaller than or equal to 40.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'start'].nil? && opts[:'start'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"start\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"start\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'_end'].nil? && opts[:'_end'].to_s.length > 40
-        fail ArgumentError, 'invalid value for "opts[:"_end"]" when calling TradesApi.trades_list, the character length must be smaller than or equal to 40.'
+        fail ArgumentError, 'invalid value for "opts[:"_end"]" when calling TradesApi.list_trades, the character length must be smaller than or equal to 40.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'_end'].nil? && opts[:'_end'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"_end\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"_end\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'fields'].nil? && opts[:'fields'].to_s.length > 1000
-        fail ArgumentError, 'invalid value for "opts[:"fields"]" when calling TradesApi.trades_list, the character length must be smaller than or equal to 1000.'
+        fail ArgumentError, 'invalid value for "opts[:"fields"]" when calling TradesApi.list_trades, the character length must be smaller than or equal to 1000.'
       end
 
       pattern = Regexp.new(/\S/)
       if @api_client.config.client_side_validation && !opts[:'fields'].nil? && opts[:'fields'] !~ pattern
-        fail ArgumentError, "invalid value for 'opts[:\"fields\"]' when calling TradesApi.trades_list, must conform to the pattern #{pattern}."
+        fail ArgumentError, "invalid value for 'opts[:\"fields\"]' when calling TradesApi.list_trades, must conform to the pattern #{pattern}."
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] > 100
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TradesApi.trades_list, must be smaller than or equal to 100.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TradesApi.list_trades, must be smaller than or equal to 100.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'limit'].nil? && opts[:'limit'] < 1
-        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TradesApi.trades_list, must be greater than or equal to 1.'
+        fail ArgumentError, 'invalid value for "opts[:"limit"]" when calling TradesApi.list_trades, must be greater than or equal to 1.'
       end
 
       if @api_client.config.client_side_validation && !opts[:'cursor'].nil? && opts[:'cursor'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling TradesApi.trades_list, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"cursor"]" when calling TradesApi.list_trades, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -314,7 +314,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_list",
+        :operation => :"TradesApi.list_trades",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -325,7 +325,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:GET, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_list\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#list_trades\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -337,8 +337,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [TradesMarkReadOutcome]
-    def trades_mark_read(id, opts = {})
-      data, _status_code, _headers = trades_mark_read_with_http_info(id, opts)
+    def mark_trade_read(id, opts = {})
+      data, _status_code, _headers = mark_trade_read_with_http_info(id, opts)
       data
     end
 
@@ -349,16 +349,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(TradesMarkReadOutcome, Integer, Hash)>] TradesMarkReadOutcome data, response status code and response headers
-    def trades_mark_read_with_http_info(id, opts = {})
+    def mark_trade_read_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_mark_read ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.mark_trade_read ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_mark_read"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.mark_trade_read"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.trades_mark_read, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.mark_trade_read, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -387,7 +387,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_mark_read",
+        :operation => :"TradesApi.mark_trade_read",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -398,7 +398,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_mark_read\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#mark_trade_read\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -410,8 +410,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [TradesRejectOutcome]
-    def trades_reject(id, opts = {})
-      data, _status_code, _headers = trades_reject_with_http_info(id, opts)
+    def reject_trade(id, opts = {})
+      data, _status_code, _headers = reject_trade_with_http_info(id, opts)
       data
     end
 
@@ -422,16 +422,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(TradesRejectOutcome, Integer, Hash)>] TradesRejectOutcome data, response status code and response headers
-    def trades_reject_with_http_info(id, opts = {})
+    def reject_trade_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_reject ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.reject_trade ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_reject"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.reject_trade"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.trades_reject, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.reject_trade, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -460,7 +460,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_reject",
+        :operation => :"TradesApi.reject_trade",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -471,7 +471,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_reject\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#reject_trade\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -483,8 +483,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [TradesRetryOutcome]
-    def trades_retry(id, opts = {})
-      data, _status_code, _headers = trades_retry_with_http_info(id, opts)
+    def retry_trade(id, opts = {})
+      data, _status_code, _headers = retry_trade_with_http_info(id, opts)
       data
     end
 
@@ -495,16 +495,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(TradesRetryOutcome, Integer, Hash)>] TradesRetryOutcome data, response status code and response headers
-    def trades_retry_with_http_info(id, opts = {})
+    def retry_trade_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_retry ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.retry_trade ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_retry"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.retry_trade"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.trades_retry, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.retry_trade, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -533,7 +533,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_retry",
+        :operation => :"TradesApi.retry_trade",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -544,7 +544,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_retry\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#retry_trade\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -556,8 +556,8 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [TradesUnqueueOutcome]
-    def trades_unqueue(id, opts = {})
-      data, _status_code, _headers = trades_unqueue_with_http_info(id, opts)
+    def unqueue_trade(id, opts = {})
+      data, _status_code, _headers = unqueue_trade_with_http_info(id, opts)
       data
     end
 
@@ -568,16 +568,16 @@ module TradersPost
     # @option opts [String] :idempotency_key Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (&#x60;Idempotency-Key-Kept: true&#x60;), and the same key is refused with 409.
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @return [Array<(TradesUnqueueOutcome, Integer, Hash)>] TradesUnqueueOutcome data, response status code and response headers
-    def trades_unqueue_with_http_info(id, opts = {})
+    def unqueue_trade_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_unqueue ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.unqueue_trade ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_unqueue"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.unqueue_trade"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.trades_unqueue, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.unqueue_trade, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -606,7 +606,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_unqueue",
+        :operation => :"TradesApi.unqueue_trade",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -617,7 +617,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_unqueue\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#unqueue_trade\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
@@ -630,8 +630,8 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [UpdateTradeInput] :update_trade_input 
     # @return [TradesUpdateOutcome]
-    def trades_update(id, opts = {})
-      data, _status_code, _headers = trades_update_with_http_info(id, opts)
+    def update_trade(id, opts = {})
+      data, _status_code, _headers = update_trade_with_http_info(id, opts)
       data
     end
 
@@ -643,16 +643,16 @@ module TradersPost
     # @option opts [Boolean] :dry_run When true, nothing is changed. The response says what would happen. Exactly &#x60;true&#x60;, &#x60;false&#x60;, &#x60;1&#x60; or &#x60;0&#x60;; any other value is &#x60;422&#x60; &#x60;validation_failed&#x60;. (default to false)
     # @option opts [UpdateTradeInput] :update_trade_input 
     # @return [Array<(TradesUpdateOutcome, Integer, Hash)>] TradesUpdateOutcome data, response status code and response headers
-    def trades_update_with_http_info(id, opts = {})
+    def update_trade_with_http_info(id, opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: TradesApi.trades_update ...'
+        @api_client.config.logger.debug 'Calling API: TradesApi.update_trade ...'
       end
       # verify the required parameter 'id' is set
       if @api_client.config.client_side_validation && id.nil?
-        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.trades_update"
+        fail ArgumentError, "Missing the required parameter 'id' when calling TradesApi.update_trade"
       end
       if @api_client.config.client_side_validation && !opts[:'idempotency_key'].nil? && opts[:'idempotency_key'].to_s.length > 255
-        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.trades_update, the character length must be smaller than or equal to 255.'
+        fail ArgumentError, 'invalid value for "opts[:"idempotency_key"]" when calling TradesApi.update_trade, the character length must be smaller than or equal to 255.'
       end
 
       # resource path
@@ -686,7 +686,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"TradesApi.trades_update",
+        :operation => :"TradesApi.update_trade",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -697,7 +697,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:PATCH, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: TradesApi#trades_update\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: TradesApi#update_trade\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end

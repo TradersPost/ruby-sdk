@@ -24,8 +24,8 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [CreateStreamingSessionInput] :create_streaming_session_input 
     # @return [StreamingSession]
-    def streaming_sessions_create(opts = {})
-      data, _status_code, _headers = streaming_sessions_create_with_http_info(opts)
+    def create_streaming_session(opts = {})
+      data, _status_code, _headers = create_streaming_session_with_http_info(opts)
       data
     end
 
@@ -34,9 +34,9 @@ module TradersPost
     # @param [Hash] opts the optional parameters
     # @option opts [CreateStreamingSessionInput] :create_streaming_session_input 
     # @return [Array<(StreamingSession, Integer, Hash)>] StreamingSession data, response status code and response headers
-    def streaming_sessions_create_with_http_info(opts = {})
+    def create_streaming_session_with_http_info(opts = {})
       if @api_client.config.debugging
-        @api_client.config.logger.debug 'Calling API: StreamingApi.streaming_sessions_create ...'
+        @api_client.config.logger.debug 'Calling API: StreamingApi.create_streaming_session ...'
       end
       # resource path
       local_var_path = '/v1/streaming/sessions'
@@ -67,7 +67,7 @@ module TradersPost
       auth_names = opts[:debug_auth_names] || ['oauth2', 'bearerAuth']
 
       new_options = opts.merge(
-        :operation => :"StreamingApi.streaming_sessions_create",
+        :operation => :"StreamingApi.create_streaming_session",
         :header_params => header_params,
         :query_params => query_params,
         :form_params => form_params,
@@ -78,7 +78,7 @@ module TradersPost
 
       data, status_code, headers = @api_client.call_api(:POST, local_var_path, new_options)
       if @api_client.config.debugging
-        @api_client.config.logger.debug "API called: StreamingApi#streaming_sessions_create\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
+        @api_client.config.logger.debug "API called: StreamingApi#create_streaming_session\nData: #{data.inspect}\nStatus code: #{status_code}\nHeaders: #{headers}"
       end
       return data, status_code, headers
     end
