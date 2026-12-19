@@ -52,6 +52,20 @@ class ContractTest < Minitest::Test
     assert_equal "Bearer #{TOKEN}", seen.first['headers']['authorization']
   end
 
+  def test_strategies_enable_with_dry_run_answers_the_previewed_branch
+    outcome = TradersPostGenerated::StrategiesApi.new(client(TOKEN)).strategies_enable('strat-1', dry_run: true)
+
+    assert_instance_of TradersPostGenerated::StrategiesEnablePreviewed, outcome
+    assert_equal true, outcome.dry_run
+    assert_nil outcome.result
+    assert_equal 1, outcome.preview.would_change.length
+    assert_equal 'b80bb774-0288-4fda-81f2-01890375a60c', outcome.preview.would_change.first.id
+    assert_equal 'Momentum', outcome.preview.would_change.first.name
+    seen = mock('/__requests')
+    assert_equal ['POST /v1/strategies/strat-1/enable'], seen.map { |r| "#{r['method']} #{r['path']}" }
+    assert_equal({ 'dry_run' => 'true' }, seen.first['query'])
+  end
+
   private
 
   def client(token)

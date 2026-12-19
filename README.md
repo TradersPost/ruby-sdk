@@ -38,7 +38,13 @@ TradersPostGenerated.configure do |config|
 end
 
 strategies = TradersPostGenerated::StrategiesApi.new.strategies_list(owned: true)
+
+strategies.data.each do |strategy|
+  puts "#{strategy.id} #{strategy.name}"
+end
 ```
+
+[`examples/quickstart.rb`](examples/quickstart.rb) is this snippet, and CI compiles it.
 
 ## Generated client
 

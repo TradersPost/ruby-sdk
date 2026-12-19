@@ -48,3 +48,7 @@ jobs:
           ruby -I lib -I contract_tests contract_tests/contract_test.rb
       - name: The gem builds
         run: gem build traderspost_generated.gemspec
+      - name: The README quick start is the example, and the example compiles
+        run: |
+          node contract/check-readme.js README.md examples/quickstart.rb ruby
+          ruby -c examples/quickstart.rb
