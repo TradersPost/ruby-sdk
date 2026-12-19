@@ -35,7 +35,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
       - run: gem install --no-document typhoeus
-      - run: ruby -I lib -e 'require "traderspost_generated"; puts TradersPostGenerated::OrdersApi.new.class'
+      - run: ruby -I lib -e 'require "traderspost"; puts TradersPost::OrdersApi.new.class'
       - name: Start the contract mock of the API
         run: |
           node contract/server.js 8089 &
@@ -47,7 +47,7 @@ jobs:
           test -n "$CONTRACT_BASE_URL"
           ruby -I lib -I contract_tests contract_tests/contract_test.rb
       - name: The gem builds
-        run: gem build traderspost_generated.gemspec
+        run: gem build traderspost.gemspec
       - name: The README quick start is the example, and the example compiles
         run: |
           node contract/check-readme.js README.md examples/quickstart.rb ruby

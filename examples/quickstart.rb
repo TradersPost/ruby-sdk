@@ -1,10 +1,10 @@
-require 'traderspost_generated'
+require 'traderspost'
 
-TradersPostGenerated.configure do |config|
+TradersPost.configure do |config|
   config.access_token = ENV.fetch('TRADERSPOST_TOKEN')
 end
 
-strategies = TradersPostGenerated::StrategiesApi.new.strategies_list(owned: true)
+strategies = TradersPost::StrategiesApi.new.strategies_list(owned: true)
 
 strategies.data.each do |strategy|
   puts "#{strategy.id} #{strategy.name}"

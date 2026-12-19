@@ -5,7 +5,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 
 | | |
 |---|---|
-| Package | the gem name is not chosen yet (the generated gem is `traderspost_generated`) |
+| Package | gem `traderspost` (`require 'traderspost'`) |
 | Requires | Ruby 3.1 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
 | Status | **Preview.** Not published to RubyGems yet. |
@@ -15,7 +15,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 Until the gem is published, add the repository to your `Gemfile`:
 
 ```ruby
-gem 'traderspost_generated', git: 'https://github.com/TradersPost/ruby-sdk.git'
+gem 'traderspost', git: 'https://github.com/TradersPost/traderspost-ruby.git'
 ```
 
 ## Authentication
@@ -31,13 +31,13 @@ cover reading, configuration and paper trading. Keep tokens out of source contro
 ## Quick start
 
 ```ruby
-require 'traderspost_generated'
+require 'traderspost'
 
-TradersPostGenerated.configure do |config|
+TradersPost.configure do |config|
   config.access_token = ENV.fetch('TRADERSPOST_TOKEN')
 end
 
-strategies = TradersPostGenerated::StrategiesApi.new.strategies_list(owned: true)
+strategies = TradersPost::StrategiesApi.new.strategies_list(owned: true)
 
 strategies.data.each do |strategy|
   puts "#{strategy.id} #{strategy.name}"
