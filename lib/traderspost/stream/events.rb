@@ -1,0 +1,156 @@
+# frozen_string_literal: true
+
+require 'json'
+
+module TradersPost
+  class Stream
+    # Every message of the stream is one of these structs. All have `endpoint` (`:market` or `:trading`) and `raw`, the message as the
+    # server sent it (a Hash), so a field this gem does not know yet is still there. Decimals are Strings, as in the REST API.
+    Hello = Struct.new(:endpoint, :ts, :session_id, :expires_at, :heartbeat_interval_ms, :limits, :accounts, :sources, :raw, keyword_init: true)
+    Subscribed = Struct.new(:endpoint, :ts, :id, :subscription_id, :channels, :accounts, :sources, :rejected_symbols, :min_interval_ms, :raw, keyword_init: true)
+    Unsubscribed = Struct.new(:endpoint, :ts, :id, :subscription_id, :raw, keyword_init: true)
+    Modified = Struct.new(:endpoint, :ts, :id, :subscription_id, :raw, keyword_init: true)
+    Reauthorized = Struct.new(:endpoint, :ts, :id, :expires_at, :raw, keyword_init: true)
+    Pong = Struct.new(:endpoint, :ts, :id, :raw, keyword_init: true)
+    # `source` has `connection_account_id`, `mode`, `broker_slug` and `platform_broker_slug` for an account, or `source` for a feed.
+    Quote = Struct.new(:endpoint, :ts, :subscriptions, :source, :symbol, :asset_class, :bid, :ask, :last, :mark, :quoted_at, :status, :raw, keyword_init: true)
+    # `order` is a {TradersPost::Order} (nil when the message could not be read as one: see `raw`), `fill` the execution, if any.
+    OrderUpdate = Struct.new(:endpoint, :ts, :subscriptions, :connection_account_id, :mode, :broker_slug, :platform_broker_slug, :seq, :event, :order, :fill, :raw, keyword_init: true)
+    PositionUpdate = Struct.new(
+      :endpoint, :ts, :subscriptions, :connection_account_id, :mode, :broker_slug, :platform_broker_slug, :seq,
+      :symbol, :asset_class, :side, :quantity, :closed, :average_entry_price, :raw, keyword_init: true
+    )
+    # `items` are {TradersPost::Order}s for the `orders` stream and Hashes for `positions`. A large state comes in `parts`.
+    Snapshot = Struct.new(
+      :endpoint, :ts, :subscription_id, :connection_account_id, :mode, :broker_slug, :platform_broker_slug, :stream, :seq, :as_of, :reason, :part, :parts, :items, :raw,
+      keyword_init: true
+    )
+    AccountStatus = Struct.new(:endpoint, :ts, :connection_account_id, :mode, :broker_slug, :platform_broker_slug, :channel, :state, :reason, :since, :raw, keyword_init: true)
+    SourceStatus = Struct.new(:endpoint, :ts, :source, :channel, :state, :reason, :since, :raw, keyword_init: true)
+    AccessChanged = Struct.new(:endpoint, :ts, :added, :removed, :grant_version, :raw, keyword_init: true)
+    # The server refused a command; the socket stays open. Branch on `code`.
+    ErrorMessage = Struct.new(:endpoint, :ts, :id, :code, :message, :errors, :raw, keyword_init: true)
+    Goodbye = Struct.new(:endpoint, :ts, :reason, :reconnect_after_ms, :raw, keyword_init: true)
+    # A message type this version of the gem does not know. Never an error.
+    Unknown = Struct.new(:endpoint, :type, :raw, keyword_init: true)
+    # Something the client did or noticed: `kind` is `:session_failed`, `:connect_failed`, `:renew_failed`, `:silent` or `:reconnecting`.
+    # `wait` is the seconds before the next attempt. The message never holds a ticket or a token.
+    Notice = Struct.new(:endpoint, :kind, :message, :wait, keyword_init: true)
+    # A socket ended. `action` is `:reconnect` (the client does it), `:stop` (idle or replaced: reconnect only when you want to) or
+    # `:fatal` (access removed or a protocol error: the stream raises {StreamClosedError} next).
+    Closed = Struct.new(:endpoint, :code, :reason, :action, keyword_init: true)
+
+    # Turns one JSON message into its struct. Public for tests and for code that reads a recorded stream.
+    module Parser
+      module_function
+
+      def parse(endpoint, text)
+        raw = JSON.parse(text)
+        return Unknown.new(endpoint: endpoint, type: nil, raw: raw) unless raw.is_a?(Hash) && raw['type'].is_a?(String)
+
+        build(endpoint, raw['type'], raw)
+      rescue JSON::ParserError
+        Unknown.new(endpoint: endpoint, type: nil, raw: text)
+      end
+
+      def build(endpoint, type, raw)
+        method = HANDLERS[type]
+        method ? send(method, endpoint, raw) : Unknown.new(endpoint: endpoint, type: type, raw: raw)
+      end
+
+      HANDLERS = {
+        'hello' => :hello, 'subscribed' => :subscribed, 'unsubscribed' => :unsubscribed, 'modified' => :modified,
+        'reauthorized' => :reauthorized, 'pong' => :pong, 'quote' => :quote, 'order' => :order, 'position' => :position,
+        'snapshot' => :snapshot, 'account.status' => :account_status, 'source.status' => :source_status,
+        'access.changed' => :access_changed, 'error' => :error, 'goodbye' => :goodbye
+      }.freeze
+
+      def hello(endpoint, raw)
+        Hello.new(endpoint: endpoint, ts: raw['ts'], session_id: raw['session_id'], expires_at: raw['expires_at'],
+                  heartbeat_interval_ms: raw['heartbeat_interval_ms'], limits: raw['limits'], accounts: raw['accounts'] || [], sources: raw['sources'] || [], raw: raw)
+      end
+
+      def subscribed(endpoint, raw)
+        Subscribed.new(endpoint: endpoint, ts: raw['ts'], id: raw['id'], subscription_id: raw['subscription_id'], channels: raw['channels'],
+                       accounts: raw['accounts'] || [], sources: raw['sources'] || [], rejected_symbols: raw['rejected_symbols'] || [],
+                       min_interval_ms: raw['min_interval_ms'], raw: raw)
+      end
+
+      def unsubscribed(endpoint, raw)
+        Unsubscribed.new(endpoint: endpoint, ts: raw['ts'], id: raw['id'], subscription_id: raw['subscription_id'], raw: raw)
+      end
+
+      def modified(endpoint, raw)
+        Modified.new(endpoint: endpoint, ts: raw['ts'], id: raw['id'], subscription_id: raw['subscription_id'], raw: raw)
+      end
+
+      def reauthorized(endpoint, raw)
+        Reauthorized.new(endpoint: endpoint, ts: raw['ts'], id: raw['id'], expires_at: raw['expires_at'], raw: raw)
+      end
+
+      def pong(endpoint, raw)
+        Pong.new(endpoint: endpoint, ts: raw['ts'], id: raw['id'], raw: raw)
+      end
+
+      def quote(endpoint, raw)
+        data = raw['data'].is_a?(Hash) ? raw['data'] : {}
+        Quote.new(endpoint: endpoint, ts: raw['ts'], subscriptions: raw['subscriptions'] || [], source: raw['source'], symbol: data['symbol'],
+                  asset_class: data['asset_class'], bid: data['bid'], ask: data['ask'], last: data['last'], mark: data['mark'],
+                  quoted_at: data['quoted_at'], status: data['status'], raw: raw)
+      end
+
+      def order(endpoint, raw)
+        OrderUpdate.new(endpoint: endpoint, ts: raw['ts'], subscriptions: raw['subscriptions'] || [], connection_account_id: raw['connection_account_id'],
+                        mode: raw['mode'], broker_slug: raw['broker_slug'], platform_broker_slug: raw['platform_broker_slug'], seq: raw['seq'],
+                        event: raw['event'], order: model(raw['data']), fill: raw['fill'], raw: raw)
+      end
+
+      def position(endpoint, raw)
+        data = raw['data'].is_a?(Hash) ? raw['data'] : {}
+        PositionUpdate.new(endpoint: endpoint, ts: raw['ts'], subscriptions: raw['subscriptions'] || [], connection_account_id: raw['connection_account_id'],
+                           mode: raw['mode'], broker_slug: raw['broker_slug'], platform_broker_slug: raw['platform_broker_slug'], seq: raw['seq'],
+                           symbol: data['symbol'], asset_class: data['asset_class'], side: data['side'], quantity: data['quantity'],
+                           closed: data['closed'], average_entry_price: data['average_entry_price'], raw: raw)
+      end
+
+      def snapshot(endpoint, raw)
+        items = Array(raw['data']).map { |item| raw['stream'] == 'orders' ? model(item) : item }
+        Snapshot.new(endpoint: endpoint, ts: raw['ts'], subscription_id: raw['subscription_id'], connection_account_id: raw['connection_account_id'],
+                     mode: raw['mode'], broker_slug: raw['broker_slug'], platform_broker_slug: raw['platform_broker_slug'], stream: raw['stream'],
+                     seq: raw['seq'], as_of: raw['as_of'], reason: raw['reason'], part: raw['part'], parts: raw['parts'], items: items, raw: raw)
+      end
+
+      def account_status(endpoint, raw)
+        AccountStatus.new(endpoint: endpoint, ts: raw['ts'], connection_account_id: raw['connection_account_id'], mode: raw['mode'],
+                          broker_slug: raw['broker_slug'], platform_broker_slug: raw['platform_broker_slug'], channel: raw['channel'],
+                          state: raw['state'], reason: raw['reason'], since: raw['since'], raw: raw)
+      end
+
+      def source_status(endpoint, raw)
+        SourceStatus.new(endpoint: endpoint, ts: raw['ts'], source: raw['source'], channel: raw['channel'], state: raw['state'],
+                         reason: raw['reason'], since: raw['since'], raw: raw)
+      end
+
+      def access_changed(endpoint, raw)
+        AccessChanged.new(endpoint: endpoint, ts: raw['ts'], added: raw['added'] || [], removed: raw['removed'] || [], grant_version: raw['grant_version'], raw: raw)
+      end
+
+      def error(endpoint, raw)
+        ErrorMessage.new(endpoint: endpoint, ts: raw['ts'], id: raw['id'], code: raw['code'], message: raw['message'], errors: raw['errors'] || [], raw: raw)
+      end
+
+      def goodbye(endpoint, raw)
+        Goodbye.new(endpoint: endpoint, ts: raw['ts'], reason: raw['reason'], reconnect_after_ms: raw['reconnect_after_ms'], raw: raw)
+      end
+
+      # The REST model of an order, read leniently; nil when the object is not one the model can hold.
+      def model(data)
+        return nil unless data.is_a?(Hash)
+
+        TradersPost::Order.build_from_hash(JSON.parse(JSON.generate(data), symbolize_names: true))
+      rescue StandardError
+        nil
+      end
+    end
+  end
+end

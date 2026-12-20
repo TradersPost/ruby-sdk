@@ -1,0 +1,734 @@
+# frozen_string_literal: true
+
+require 'json'
+require 'openssl'
+require 'socket'
+require 'time'
+require 'timeout'
+require 'uri'
+require 'traderspost/stream/events'
+
+module TradersPost
+  # `websocket-driver` is not installed. Streaming needs it; the REST client does not.
+  class StreamDependencyError < Error; end
+
+  # The server ended a socket in a way that no reconnect fixes: close `4403` (access removed) or `4400` (a protocol error).
+  # `close_code` and `endpoint` say which. A failed session (an invalid or revoked token, a plan without streaming) raises the
+  # {TradersPost::Error} subclass of its status instead.
+  class StreamClosedError < Error
+    attr_reader :close_code, :endpoint
+
+    def initialize(message, close_code:, endpoint:)
+      super(message)
+      @close_code = close_code
+      @endpoint = endpoint
+    end
+  end
+
+  # Real-time quotes, orders and positions over the two WebSocket endpoints of the API.
+  #
+  #   stream = client.stream(market: %w[AAPL MSFT], trading: true)
+  #   stream.each do |event|
+  #     case event
+  #     when TradersPost::Stream::Quote then puts "#{event.symbol} #{event.bid} #{event.ask}"
+  #     when TradersPost::Stream::OrderUpdate then puts "#{event.event} #{event.order&.id}"
+  #     end
+  #   end
+  #
+  # The stream opens one socket per endpoint you ask for, each on its own thread, with a new session (a new single-use ticket) for
+  # every connection. It subscribes after `hello`, pings every 20 seconds, treats 60 silent seconds as a dead socket, renews the session
+  # before it ends, and reconnects with an exponential back-off and jitter, honouring `goodbye.reconnect_after_ms` and `Retry-After`.
+  # Subscriptions are sent again after every reconnect.
+  #
+  # `each` yields every message as a struct (see {TradersPost::Stream} constants) and {Notice} and {Closed} events for what the client did.
+  # A message this version does not know arrives as {Unknown} with its `raw` hash; a field it does not know is in `raw`.
+  #
+  # Close codes: `4400` and `4403` raise {StreamClosedError} from `each`; `4410` (idle) and `4409` (replaced by a newer connection) end that
+  # endpoint and the client does not reconnect it (pass `reconnect_replaced: true` to reconnect after `4409`); anything else reconnects.
+  # `each` returns when every endpoint has ended or after {#stop}.
+  #
+  # Backpressure: events wait in a queue of `buffer` items. With `overflow: :block` (the default) a full queue stops the socket thread
+  # reading, so a consumer that is too slow is eventually closed by the server with `4509` and the stream reconnects. With
+  # `overflow: :drop_oldest` the oldest queued event is dropped instead (counted by {#dropped}).
+  #
+  # A stream is used once. {#stop} is safe from any thread, can be called any number of times, and ends every thread and socket.
+  # Tokens and tickets are never written to an error message or a {Notice}.
+  class Stream
+    include Enumerable
+
+    SUBPROTOCOL = 'traderspost.v1'
+    MONOTONIC = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+    WALL = -> { Time.now }
+    FATAL_CODES = [4400, 4403].freeze
+    STOP_CODES = [4409, 4410].freeze
+    SOCKET_ERRORS = [IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError, Timeout::Error].freeze
+
+    # Loads `websocket-driver`, which is not a dependency of the gem.
+    # @raise [StreamDependencyError]
+    def self.load_driver!
+      require 'websocket/driver'
+    rescue LoadError
+      raise StreamDependencyError, "streaming needs the websocket-driver gem: run `gem install websocket-driver` " \
+                                   "(or add gem 'websocket-driver' to your Gemfile)"
+    end
+
+    # Opens the socket of one endpoint: plain TCP for `ws://`, TLS for `wss://`. The default of `socket_factory:`.
+    # With `proxy:` (`http://[user:password@]host:port`) the socket is a tunnel the proxy opened with HTTP CONNECT; TLS runs inside it.
+    def self.open_socket(uri, ca_file: nil, connect_timeout: 10, verify_ssl: true, proxy: nil)
+      port = uri.port || (uri.scheme == 'wss' ? 443 : 80)
+      tcp = proxy ? tunnel(URI(proxy), uri.hostname, port, connect_timeout) : Socket.tcp(uri.hostname, port, connect_timeout: connect_timeout)
+      return tcp unless uri.scheme == 'wss'
+
+      context = OpenSSL::SSL::SSLContext.new
+      context.set_params(verify_mode: verify_ssl ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE)
+      context.ca_file = ca_file if ca_file
+      ssl = OpenSSL::SSL::SSLSocket.new(tcp, context)
+      ssl.hostname = uri.hostname
+      ssl.sync_close = true
+      Timeout.timeout(connect_timeout) { ssl.connect }
+      ssl.post_connection_check(uri.hostname) if verify_ssl
+      ssl
+    rescue StandardError
+      (ssl || tcp)&.close
+      raise
+    end
+
+    # Asks the proxy for a tunnel to host:port and answers the connected socket.
+    def self.tunnel(proxy, host, port, connect_timeout)
+      socket = Socket.tcp(proxy.hostname, proxy.port || 80, connect_timeout: connect_timeout)
+      request = +"CONNECT #{host}:#{port} HTTP/1.1\r\nHost: #{host}:#{port}\r\n"
+      if proxy.user
+        credentials = "#{URI.decode_www_form_component(proxy.user)}:#{URI.decode_www_form_component(proxy.password.to_s)}"
+        request << "Proxy-Authorization: Basic #{[credentials].pack('m0')}\r\n"
+      end
+      socket.write("#{request}\r\n")
+      head = read_proxy_answer(socket, connect_timeout)
+      status = head[%r{\AHTTP/\d(?:\.\d)? (\d{3})}, 1]
+      raise IOError, "the proxy refused the tunnel (HTTP #{status || 'unreadable answer'})" unless status == '200'
+
+      socket
+    rescue StandardError
+      socket&.close
+      raise
+    end
+
+    # One byte at a time, so nothing of the tunnelled connection is read here.
+    def self.read_proxy_answer(socket, timeout)
+      head = String.new(encoding: Encoding::BINARY)
+      Timeout.timeout(timeout) do
+        head << socket.readpartial(1) until head.end_with?("\r\n\r\n") || head.bytesize > 16_384
+      end
+      head
+    end
+
+    # The queue between the socket threads and the consumer.
+    class EventQueue
+      attr_reader :dropped
+
+      def initialize(limit, overflow)
+        @limit = limit
+        @overflow = overflow
+        @items = []
+        @dropped = 0
+        @closed = false
+        @drain = true
+        @mutex = Mutex.new
+        @not_empty = ConditionVariable.new
+        @not_full = ConditionVariable.new
+      end
+
+      # False when the queue was closed (the event is not kept).
+      def push(item)
+        @mutex.synchronize do
+          loop do
+            return false if @closed
+
+            if @items.size < @limit
+              break
+            elsif @overflow == :drop_oldest
+              @items.shift
+              @dropped += 1
+              break
+            end
+            @not_full.wait(@mutex)
+          end
+          @items << item
+          @not_empty.signal
+          true
+        end
+      end
+
+      # The next event; nil once the queue is closed and (when draining) empty.
+      def pop
+        @mutex.synchronize do
+          loop do
+            return nil if @closed && !@drain
+            unless @items.empty?
+              item = @items.shift
+              @not_full.signal
+              return item
+            end
+            return nil if @closed
+
+            @not_empty.wait(@mutex)
+          end
+        end
+      end
+
+      def close(drain:)
+        @mutex.synchronize do
+          @closed = true
+          @drain &&= drain
+          @not_empty.broadcast
+          @not_full.broadcast
+        end
+      end
+    end
+
+    # The subscriptions of one endpoint: what to send after every `hello`, and what changed since the last tick of the socket.
+    class Subscriptions
+      def initialize(prefix, commands)
+        @prefix = prefix
+        @list = commands.to_h { |command| [command[:id], command] }
+        @counter = commands.size
+        @pending = []
+        @mutex = Mutex.new
+      end
+
+      # Builds a command with the next id (the block gets it) and queues it for the live socket. Answers the id.
+      def add
+        @mutex.synchronize do
+          id = "#{@prefix}#{@counter + 1}"
+          command = yield(id)
+          @counter += 1
+          @list[id] = command
+          @pending << [:subscribe, command]
+          id
+        end
+      end
+
+      def remove(id)
+        @mutex.synchronize do
+          return false unless @list.delete(id)
+
+          @pending << [:unsubscribe, id]
+          true
+        end
+      end
+
+      # Everything to subscribe to after a hello. What was queued before it is in the list already.
+      def replay
+        @mutex.synchronize do
+          @pending.clear
+          @list.values
+        end
+      end
+
+      def take_pending
+        @mutex.synchronize { @pending.shift(@pending.size) }
+      end
+    end
+
+    # What one attempt to run an endpoint ended with.
+    Result = Struct.new(:code, :reason, :retry_after, :goodbye_ms, :fatal, keyword_init: true)
+
+    # One socket: handshake, hello, subscribe, ping, silence check, renewal, close. Everything that writes runs on the one reader thread.
+    class Connection
+      def initialize(stream, name, endpoint, subprotocol, subscriptions)
+        @stream = stream
+        @name = name
+        @endpoint = endpoint
+        @subprotocol = subprotocol
+        @subscriptions = subscriptions
+        @subscription_ids = {}
+        @unsubscribe_on_answer = {}
+        @closed = nil
+        @head = String.new(encoding: Encoding::BINARY)
+        @head_done = false
+        @retry_after = nil
+        @goodbye_ms = nil
+        @renew_at = nil
+        @hello = false
+        @counter = 0
+      end
+
+      def run
+        uri = URI(@endpoint.url)
+        io = @stream.socket_factory.call(uri, ca_file: @stream.ca_file, connect_timeout: @stream.connect_timeout, verify_ssl: @stream.verify_ssl,
+                                             proxy: @stream.proxy)
+        begin
+          loop_on(io, uri)
+        ensure
+          begin
+            io.close
+          rescue StandardError
+            nil
+          end
+        end
+        Result.new(code: @closed.code, reason: @closed.reason, retry_after: @retry_after, goodbye_ms: @goodbye_ms)
+      rescue *SOCKET_ERRORS => e
+        @stream.emit(Notice.new(endpoint: @name, kind: :connect_failed, message: "#{e.class}: #{e.message}"))
+        Result.new(code: nil, retry_after: @retry_after)
+      end
+
+      private
+
+      def loop_on(io, uri)
+        driver = build_driver(io, uri)
+        now = @stream.now
+        @last_seen = now
+        @last_ping = now
+        driver.start
+        until @closed
+          close_politely(driver) if @stream.stopped? && @closing_at.nil?
+          break if @closing_at && @stream.now - @closing_at > 2
+
+          read(io, driver)
+          timers(driver) unless @closed || @closing_at
+        end
+        @closed ||= Closed.new(endpoint: @name, code: 1006, reason: 'did not close', action: :reconnect)
+      rescue *SOCKET_ERRORS => e
+        @closed ||= Closed.new(endpoint: @name, code: 1006, reason: "#{e.class}: #{e.message}", action: :reconnect)
+      end
+
+      Wire = Struct.new(:url, :io) do
+        def write(data)
+          io.write(data)
+        end
+      end
+
+      def build_driver(io, uri)
+        driver = WebSocket::Driver.client(Wire.new(uri.to_s, io), protocols: [@subprotocol], max_length: 1 << 20)
+        driver.set_header('Authorization', "Bearer #{@endpoint.ticket}")
+        driver.on(:error) { |error| @closed ||= Closed.new(endpoint: @name, code: 1006, reason: error.message.to_s, action: :reconnect) }
+        driver.on(:close) { |event| @closed ||= Closed.new(endpoint: @name, code: event.code, reason: event.reason.to_s, action: :reconnect) }
+        driver.on(:message) { |event| received(driver, event.data) }
+        driver
+      end
+
+      def close_politely(driver)
+        @closing_at = @stream.now
+        driver.close('bye', 1000)
+      end
+
+      def read(io, driver)
+        ready = (io.respond_to?(:pending) && io.pending.positive?) || IO.select([io], nil, nil, @stream.poll_interval)
+        return unless ready
+
+        loop do
+          chunk = io.read_nonblock(16_384, exception: false)
+          if chunk.nil?
+            @closed ||= Closed.new(endpoint: @name, code: 1006, reason: 'connection closed', action: :reconnect)
+            return
+          end
+          return if chunk.is_a?(Symbol)
+
+          @last_seen = @stream.now
+          read_head(chunk)
+          driver.parse(chunk)
+          return if @closed
+        end
+      end
+
+      # The handshake answer is read here too: the driver does not hand back a Retry-After.
+      def read_head(chunk)
+        return if @head_done
+
+        @head << chunk.b
+        index = @head.index("\r\n\r\n")
+        @head_done = true if index || @head.bytesize > 16_384
+        return unless index
+
+        value = @head[0, index][/^retry-after:[ \t]*(\d+(?:\.\d+)?)/i, 1]
+        @retry_after = value.to_f if value
+      end
+
+      def received(driver, text)
+        event = Parser.parse(@name, text)
+        case event
+        when Hello
+          @hello = true
+          @subscription_ids = {}
+          @subscriptions.replay.each { |command| driver.text(JSON.generate(command)) }
+          schedule_renewal(event.expires_at)
+        when Subscribed
+          answered(driver, event)
+        when Reauthorized
+          schedule_renewal(event.expires_at)
+        when Goodbye
+          @goodbye_ms = event.reconnect_after_ms
+        end
+        @stream.emit(event)
+      end
+
+      def answered(driver, event)
+        @subscription_ids[event.id] = event.subscription_id
+        send_unsubscribe(driver, event.id) if @unsubscribe_on_answer.delete(event.id)
+      end
+
+      def apply_pending(driver)
+        @subscriptions.take_pending.each do |operation, value|
+          if operation == :subscribe
+            driver.text(JSON.generate(value))
+          elsif @subscription_ids.key?(value)
+            send_unsubscribe(driver, value)
+          else
+            @unsubscribe_on_answer[value] = true
+          end
+        end
+      end
+
+      def send_unsubscribe(driver, id)
+        driver.text(JSON.generate(op: 'unsubscribe', id: next_id('u'), subscription_id: @subscription_ids.delete(id)))
+      end
+
+      def schedule_renewal(expires_at)
+        @renew_at = begin
+          Time.parse(expires_at) - @stream.renew_before
+        rescue ArgumentError, TypeError
+          nil
+        end
+      end
+
+      def timers(driver)
+        now = @stream.now
+        if now - @last_seen > @stream.silence_limit
+          @stream.emit(Notice.new(endpoint: @name, kind: :silent, message: "nothing received for #{@stream.silence_limit} seconds"))
+          @closed = Closed.new(endpoint: @name, code: 1006, reason: 'silent', action: :reconnect)
+          return
+        end
+        return unless @hello
+
+        if now - @last_ping >= @stream.ping_interval
+          @last_ping = now
+          driver.text(JSON.generate(op: 'ping', id: next_id('p')))
+        end
+        apply_pending(driver)
+        renew(driver) if @renew_at && @stream.wall.call >= @renew_at
+      end
+
+      def renew(driver)
+        @renew_at = nil
+        session = @stream.open_session
+        ticket = session.endpoints&.public_send(@name)&.ticket
+        driver.text(JSON.generate(op: 'reauthorize', id: next_id('r'), ticket: ticket)) if ticket
+      rescue TradersPost::Error => e
+        @renew_at = @stream.wall.call + 30
+        @stream.emit(Notice.new(endpoint: @name, kind: :renew_failed, message: "#{e.class}: #{e.message}"))
+      end
+
+      def next_id(prefix)
+        @counter += 1
+        "#{prefix}#{@counter}"
+      end
+    end
+
+    # One endpoint for good: session, connection, close code policy, back-off.
+    class Runner
+      attr_reader :subscriptions
+
+      def initialize(stream, name, subscriptions)
+        @stream = stream
+        @name = name
+        @subscriptions = subscriptions
+      end
+
+      def run
+        attempt = 0
+        until @stream.stopped?
+          started = @stream.now
+          result = attempt_once
+          break if @stream.stopped?
+          break if finish?(result)
+
+          attempt = 0 if @stream.now - started > 30
+          attempt += 1
+          if @stream.max_attempts && attempt > @stream.max_attempts
+            @stream.fail!(ConnectionError.new("the #{@name} stream could not stay connected after #{@stream.max_attempts} attempts"))
+            break
+          end
+          wait = delay(result, attempt - 1)
+          @stream.emit(Notice.new(endpoint: @name, kind: :reconnecting, message: "reconnecting in #{wait.round(2)} seconds", wait: wait))
+          @stream.pause(wait)
+        end
+      rescue StandardError => e
+        @stream.fail!(e)
+      ensure
+        @stream.runner_done
+      end
+
+      private
+
+      def attempt_once
+        session = @stream.open_session
+        endpoint = session.endpoints&.public_send(@name)
+        if endpoint.nil?
+          return Result.new(fatal: ValidationError.new("the token cannot open the #{@name} stream: it has no scope for it (stream:#{@name})"))
+        end
+
+        Connection.new(@stream, @name, endpoint, session.subprotocol || SUBPROTOCOL, @subscriptions).run
+      rescue TradersPost::Error => e
+        return Result.new(fatal: e) if [401, 402, 403, 422].include?(e.status)
+
+        @stream.emit(Notice.new(endpoint: @name, kind: :session_failed, message: "#{e.class}: #{e.message}"))
+        Result.new(retry_after: e.retry_after)
+      end
+
+      # True when the endpoint ends instead of reconnecting.
+      def finish?(result)
+        if result.fatal
+          @stream.fail!(result.fatal)
+          return true
+        end
+        code = result.code
+        return false if code.nil?
+
+        action = action_for(code)
+        @stream.emit(Closed.new(endpoint: @name, code: code, reason: result.reason, action: action))
+        if action == :fatal
+          @stream.fail!(StreamClosedError.new("the #{@name} stream was closed by the server with #{code} (#{result.reason})", close_code: code, endpoint: @name))
+        end
+        action != :reconnect
+      end
+
+      def action_for(code)
+        return :fatal if FATAL_CODES.include?(code)
+        return :stop if code == 4410
+        return(@stream.reconnect_replaced ? :reconnect : :stop) if code == 4409
+
+        :reconnect
+      end
+
+      def delay(result, attempt)
+        if result.goodbye_ms
+          seconds = result.goodbye_ms / 1000.0
+          seconds + (seconds * 1.5 * @stream.jitter.call)
+        elsif result.retry_after
+          [result.retry_after, 300].min
+        else
+          [30, 2**attempt].min + @stream.jitter.call
+        end
+      end
+    end
+
+    attr_reader :ca_file, :connect_timeout, :verify_ssl, :poll_interval, :renew_before, :silence_limit, :ping_interval,
+                :max_attempts, :reconnect_replaced, :jitter, :socket_factory, :wall, :proxy
+
+    # @param client [TradersPost::Client]
+    # @param market [Array<String>, Hash, nil] symbols to follow, or `{ symbols:, sources:, accounts:, min_interval_ms: }`
+    # @param trading [true, Hash, nil] `true` for orders and positions of every account, or `{ channels:, accounts:, asset_classes:, events: }`
+    # @param buffer [Integer] events held between the sockets and the consumer
+    # @param overflow [:block, :drop_oldest] what a full buffer does
+    # @param reconnect_replaced [Boolean] reconnect after close `4409`, which another connection of yours caused
+    # @param ping_interval [Numeric] seconds between pings
+    # @param silence_limit [Numeric] seconds without any data before a socket is dropped and reconnected
+    # @param renew_before [Numeric] seconds before the session ends to send `reauthorize`
+    # @param max_attempts [Integer, nil] consecutive failed reconnects before {TradersPost::ConnectionError}; nil never gives up
+    # @param ca_file [String, nil] PEM bundle for a private CA
+    # @param verify_ssl [Boolean] false turns TLS verification off: for a test gateway only
+    # @param proxy [String, nil] an HTTP proxy, `http://[user:password@]host:port`, the sockets tunnel through with CONNECT
+    # @param socket_factory [#call, nil] `(uri, ca_file:, connect_timeout:, verify_ssl:, proxy:)` returns an IO; for tests
+    # @param clock [#call, nil] monotonic seconds; for tests
+    # @param wall_clock [#call, nil] the current `Time`; for tests
+    # @param sleeper [#call, nil] called with the seconds of a back-off instead of waiting; for tests
+    # @param jitter [#call, nil] a number in 0...1; for tests
+    # @param poll_interval [Numeric] seconds a socket waits for data before it checks the timers and `stop`
+    def initialize(client, market: nil, trading: nil, buffer: 1000, overflow: :block, reconnect_replaced: false, ping_interval: 20,
+                   silence_limit: 60, renew_before: 180, max_attempts: nil, ca_file: nil, verify_ssl: true, connect_timeout: 10, proxy: nil,
+                   socket_factory: nil, clock: nil, wall_clock: nil, sleeper: nil, jitter: nil, poll_interval: 0.25)
+      raise ArgumentError, 'overflow must be :block or :drop_oldest' unless %i[block drop_oldest].include?(overflow)
+      raise ArgumentError, 'buffer must be a positive Integer' unless buffer.is_a?(Integer) && buffer.positive?
+
+      commands = { market: market_command(market, 'm1'), trading: trading_command(trading, 't1') }.compact
+      raise ArgumentError, 'ask for at least one stream: market: (symbols) or trading: true' if commands.empty?
+
+      @runners = commands.to_h { |name, command| [name, Runner.new(self, name, Subscriptions.new(name == :market ? 'm' : 't', [command]))] }
+
+      Stream.load_driver!
+      @client = client
+      @queue = EventQueue.new(buffer, overflow)
+      @reconnect_replaced = reconnect_replaced
+      @ping_interval = ping_interval
+      @silence_limit = silence_limit
+      @renew_before = renew_before
+      @max_attempts = max_attempts
+      @ca_file = ca_file
+      @verify_ssl = verify_ssl
+      @proxy = proxy
+      @connect_timeout = connect_timeout
+      @socket_factory = socket_factory || Stream.method(:open_socket)
+      @clock = clock || MONOTONIC
+      @wall = wall_clock || WALL
+      @sleeper = sleeper
+      @jitter = jitter || -> { rand }
+      @poll_interval = poll_interval
+      @mutex = Mutex.new
+      @cv = ConditionVariable.new
+      @stopped = false
+      @started = false
+      @running = 0
+      @error = nil
+      @threads = []
+    end
+
+    # Yields every event until the stream ends. Without a block, an Enumerator. Starts the sockets on the first call; leaving the block
+    # (`break`, an exception) stops the stream.
+    # @raise [StreamClosedError, TradersPost::Error] a close that no reconnect fixes, or a session the API refused
+    def each
+      return enum_for(:each) unless block_given?
+
+      begin
+        start
+        while (event = @queue.pop)
+          yield event
+        end
+        raise @error if @error
+
+        self
+      ensure
+        stop
+      end
+    end
+
+    # Ends every socket and thread. Safe from any thread, and safe to call again.
+    def stop
+      @mutex.synchronize do
+        @stopped = true
+        @cv.broadcast
+      end
+      @queue.close(drain: false)
+      threads = @mutex.synchronize { @threads.dup }
+      threads.each do |thread|
+        next if thread == Thread.current
+
+        thread.kill unless thread.join(5)
+      end
+      nil
+    end
+    alias close stop
+
+    def stopped?
+      @stopped
+    end
+
+    # How many events `overflow: :drop_oldest` dropped.
+    def dropped
+      @queue.dropped
+    end
+
+    def inspect
+      "#<#{self.class.name} endpoints=#{@runners.keys.inspect} stopped=#{@stopped}>"
+    end
+
+    # Adds a subscription while the stream runs (or before it starts). It is sent on the live socket within one poll interval and
+    # again after every reconnect. `spec` is what `market:` or `trading:` take. Answers the id the server echoes in `Subscribed`.
+    # @param endpoint [:market, :trading] one the stream was built with
+    # @return [String] the id to pass to {#unsubscribe}
+    def subscribe(endpoint, spec = true)
+      runner = runner_for(endpoint)
+      raise ArgumentError, 'the stream is stopped' if @stopped
+
+      runner.subscriptions.add do |id|
+        endpoint.to_sym == :market ? market_command(spec, id) : trading_command(spec, id)
+      end
+    end
+
+    # Ends a subscription made with {#subscribe}, or the one `market:` or `trading:` started with (`m1`, `t1`).
+    # @return [Boolean] false when the id is not a subscription of this stream
+    def unsubscribe(id)
+      @runners.each_value.any? { |runner| runner.subscriptions.remove(id.to_s) }
+    end
+
+    # --- used by the connection threads ---
+
+    def now
+      @clock.call
+    end
+
+    def emit(event)
+      @queue.push(event)
+    end
+
+    def open_session
+      @client.streaming.open
+    end
+
+    # Waits, and wakes at once on {#stop}.
+    def pause(seconds)
+      return @sleeper.call(seconds) if @sleeper
+
+      deadline = MONOTONIC.call + seconds
+      @mutex.synchronize do
+        until @stopped
+          left = deadline - MONOTONIC.call
+          break if left <= 0
+
+          @cv.wait(@mutex, left)
+        end
+      end
+    end
+
+    def fail!(error)
+      @mutex.synchronize do
+        @error ||= error
+        @stopped = true
+        @cv.broadcast
+      end
+      @queue.close(drain: true)
+    end
+
+    def runner_done
+      last = @mutex.synchronize { (@running -= 1).zero? }
+      @queue.close(drain: true) if last
+    end
+
+    private
+
+    def start
+      @mutex.synchronize do
+        raise ArgumentError, 'a stream is used once: build a new one with client.stream' if @started || @stopped
+
+        @started = true
+        @running = @runners.size
+        @threads = @runners.values.map do |runner|
+          Thread.new do
+            Thread.current.report_on_exception = false
+            runner.run
+          end
+        end
+      end
+    end
+
+    def runner_for(endpoint)
+      @runners.fetch(endpoint.to_sym) { raise ArgumentError, "this stream has no #{endpoint} endpoint: build it with #{endpoint}: or #{endpoint}: true" }
+    end
+
+    def market_command(spec, id)
+      return nil if spec.nil? || spec == false
+
+      spec = { symbols: spec } if spec.is_a?(Array)
+      raise ArgumentError, 'market: takes an Array of symbols or a Hash' unless spec.is_a?(Hash)
+
+      spec = spec.transform_keys(&:to_sym)
+      raise ArgumentError, 'market: needs symbols: or sources:' if Array(spec[:symbols]).empty? && Array(spec[:sources]).empty?
+
+      subscribe_command(id, %w[quotes], spec, %i[symbols sources accounts min_interval_ms])
+    end
+
+    def trading_command(spec, id)
+      return nil if spec.nil? || spec == false
+
+      spec = {} if spec == true
+      raise ArgumentError, 'trading: takes true or a Hash' unless spec.is_a?(Hash)
+
+      spec = spec.transform_keys(&:to_sym)
+      subscribe_command(id, Array(spec[:channels] || %w[orders positions]).map(&:to_s), spec, %i[accounts asset_classes events])
+    end
+
+    def subscribe_command(id, channels, spec, keys)
+      command = { op: 'subscribe', id: id, channels: channels }
+      keys.each { |key| command[key] = spec[key] unless spec[key].nil? }
+      command
+    end
+  end
+end

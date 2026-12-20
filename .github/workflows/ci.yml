@@ -34,7 +34,7 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: ${{ matrix.ruby }}
-      - run: gem install --no-document typhoeus
+      - run: gem install --no-document typhoeus websocket-driver
       - run: ruby -I lib -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
       - name: Start the contract mock of the API
         run: |
@@ -46,9 +46,12 @@ jobs:
         run: |
           test -n "$CONTRACT_BASE_URL"
           ruby -I lib -I contract_tests contract_tests/contract_test.rb
+      - name: The streaming tests run against a fake gateway, with websocket-driver installed
+        run: ruby -w -I lib -I contract_tests contract_tests/stream_test.rb
       - name: The gem builds
         run: gem build traderspost.gemspec
       - name: The README quick start is the example, and the example compiles
         run: |
           node contract/check-readme.js README.md examples/quickstart.rb ruby
           ruby -c examples/quickstart.rb
+          ruby -c examples/stream.rb

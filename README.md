@@ -195,6 +195,61 @@ Every write (POST, PUT, PATCH, DELETE) is sent with an `Idempotency-Key`, a rand
   `outcome_unknown`.
 - Any other 4xx is never retried.
 
+## Streaming
+
+`client.stream` follows quotes, orders and positions in real time over the two WebSocket endpoints of the API (see [Streaming](public-api-streaming.md) for the protocol). It needs one extra gem, `websocket-driver`, which the REST client does not use:
+
+```bash
+gem install websocket-driver
+```
+
+Without it, `client.stream` raises `TradersPost::StreamDependencyError` with that command in its message.
+
+```ruby
+require 'traderspost'
+
+client = TradersPost::Client.new(ENV.fetch('TRADERSPOST_TOKEN'))
+stream = client.stream(market: %w[AAPL MSFT], trading: true)
+
+trap('INT') { Thread.new { stream.stop } }
+
+begin
+  stream.each do |event|
+    case event
+    when TradersPost::Stream::Quote
+      puts "#{event.symbol} bid #{event.bid} ask #{event.ask}"
+    when TradersPost::Stream::OrderUpdate
+      puts "order #{event.order&.id} #{event.event}"
+    when TradersPost::Stream::Notice
+      warn "#{event.endpoint}: #{event.message}"
+    end
+  end
+rescue TradersPost::StreamClosedError => e
+  abort "stream closed for good (#{e.close_code}): #{e.message}"
+end
+```
+
+`market:` takes symbols (or `{ symbols:, sources:, accounts:, min_interval_ms: }`) and opens the market endpoint; `trading: true` (or `{ channels:, accounts:, asset_classes:, events: }`) opens the trading endpoint for orders and positions. Ask for one or both. The token needs the `stream:market` and `stream:trading` scopes.
+
+`each` yields one struct per message: `Hello`, `Subscribed`, `Quote`, `OrderUpdate`, `PositionUpdate`, `Snapshot`, `AccountStatus`, `SourceStatus`, `AccessChanged`, `ErrorMessage`, `Goodbye` and the rest, all in `TradersPost::Stream`. Decimals are strings, as in REST. Each has `endpoint` (`:market` or `:trading`) and `raw`, the message as a Hash, so a field the gem does not know yet is still there. A message type the gem does not know arrives as `Unknown`, never as an error. `Notice` (a failed session, a silent socket, a reconnect about to happen) and `Closed` (a socket ended, with what the client does next) tell you what the client did. Without a block, `each` returns an `Enumerator`.
+
+Change what you follow while it runs: `stream.subscribe(:market, %w[TSLA])` (or `stream.subscribe(:trading, channels: %w[orders])`) sends the subscription on the live socket within a fraction of a second, repeats it after every reconnect, and answers an id (`"m2"`). `stream.unsubscribe(id)` ends it; the subscriptions you started with are `"m1"` (market) and `"t1"` (trading). Both are safe from any thread, and `subscribe` raises `ArgumentError` for an endpoint the stream was not built with.
+
+The stream does the rest for you, on one thread for each endpoint:
+
+* It opens a new session for every connection (a ticket works once), connects with the `traderspost.v1` subprotocol and the ticket as a bearer token, waits for `hello` and subscribes. After every reconnect it subscribes again.
+* It pings every 20 seconds, drops a socket that has been silent for 60 seconds, and renews the session with `reauthorize` before it ends, without dropping the stream.
+* It reconnects with an exponential back-off (1 second up to 30, plus jitter), waits `goodbye.reconnect_after_ms` (with jitter) or the `Retry-After` of a refused handshake when the server sends one, and wakes from any wait at once when you stop it.
+* Close `4403` (access removed) and `4400` (protocol error) raise `TradersPost::StreamClosedError` from `each`, with `close_code` and `endpoint`. A refused session raises the API error of its status (an invalid token is an `AuthenticationError`; streaming not enabled for the account is a `ValidationError` with the code `streaming_not_available`). Close `4410` (idle) and `4409` (a newer connection of yours replaced this one) end that endpoint without reconnecting, because two programs sharing a token would otherwise replace each other for ever: pass `reconnect_replaced: true` to reconnect after `4409`.
+
+`stream.stop` (alias `close`) ends every socket and thread. It is safe from any thread (from a signal handler, start a thread to call it), and as many times as you like. Leaving the `each` block (`break`, an exception) stops the stream too. A stream runs once: build a new one with `client.stream` to start again.
+
+Messages wait in a queue of `buffer:` events (1000). With the default `overflow: :block`, a full queue stops the socket from being read, so a consumer that cannot keep up is closed by the server with `4509` and the stream reconnects and recovers from the snapshots; with `overflow: :drop_oldest` the oldest queued message is dropped instead, and `stream.dropped` counts them. Do slow work in another thread or queue, not in the `each` block.
+
+Other options: `ping_interval:`, `silence_limit:`, `renew_before:`, `max_attempts:` (consecutive failed reconnects before `TradersPost::ConnectionError`, never by default), `connect_timeout:`. The stream uses the client's `ca_file:` and `verify_ssl:`, which you can override per stream; the sockets go through the client's `proxy:` (`http://[user:password@]host:port`) with an HTTP CONNECT tunnel, and `proxy:` can be passed per stream. A token or ticket is never written to an error message or a `Notice`.
+
+To test code that reads a stream without a network, pass `socket_factory:` (called with `(uri, ca_file:, connect_timeout:, verify_ssl:, proxy:)`, returns an IO), `clock:`, `wall_clock:`, `sleeper:` and `jitter:`, or build a stand-in for `client.stream` that returns an object with `each`.
+
 ## Testing your code
 
 Code that takes a client is tested without a network. Hand it a stand-in with the methods it calls:

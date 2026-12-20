@@ -54,6 +54,9 @@ module TradersPost
       agent = "traderspost-ruby/#{VERSION}"
       agent = "#{agent} #{user_agent}" unless user_agent.nil? || user_agent.to_s.empty?
       @base_url = base_url
+      @ca_file = ca_file
+      @verify_ssl = verify_ssl
+      @proxy = proxy
 
       register_resources(
         Transport.new(configuration, max_retries: max_retries, http_client: http_client, user_agent: agent, sleeper: sleeper, proxy: proxy)
@@ -65,6 +68,17 @@ module TradersPost
     # The `*_all` enumerators answer their items as before.
     def with_response
       ResponseClient.new(self, @resource_names)
+    end
+
+    # Real-time quotes, orders and positions over WebSockets. Needs the `websocket-driver` gem. See {TradersPost::Stream}.
+    #
+    #   client.stream(market: %w[AAPL MSFT], trading: true).each { |event| puts event.class }
+    #
+    # @param market [Array<String>, Hash, nil] the symbols to follow
+    # @param trading [true, Hash, nil] `true` for orders and positions
+    # @return [TradersPost::Stream]
+    def stream(market: nil, trading: nil, **options)
+      Stream.new(self, market: market, trading: trading, **{ ca_file: @ca_file, verify_ssl: @verify_ssl, proxy: @proxy }.merge(options))
     end
 
     # The token is left out on purpose.
