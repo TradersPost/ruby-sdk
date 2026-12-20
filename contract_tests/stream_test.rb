@@ -19,6 +19,9 @@ rescue LoadError
   exit 0
 end
 
+# Frames recorded from the real gateway (Alpaca paper orders and positions, crypto quotes), ids sanitized. The fake gateway replays them.
+REAL_FRAMES = JSON.parse(File.read(File.expand_path('fixtures/real_frames.json', __dir__))).freeze
+
 # A gateway on 127.0.0.1 whose behaviour is chosen by the ticket's prefix.
 class FakeGateway
   Wire = Struct.new(:url, :io) do
@@ -119,6 +122,9 @@ class FakeGateway
     when /\Abye/
       send_json(driver, state, type: 'goodbye', reason: 'going_away', reconnect_after_ms: 300)
       driver.close('restart', 4503)
+    when /\Areal/
+      wanted = message['channels'].include?('quotes') ? %w[quote] : %w[snapshot order position]
+      REAL_FRAMES.select { |frame| wanted.include?(frame['type']) }.each { |frame| state[:lock].synchronize { driver.text(JSON.generate(frame)) } }
     when /\Amany/ then 40.times { |i| send_json(driver, state, quote(i)) }
     else
       send_json(driver, state, quote(0))
@@ -382,6 +388,75 @@ class StreamTest < Minitest::Test
     collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
 
     assert_equal [1.5, 2.5, 4.5, 8.5, 16.5, 30.5], waits
+  end
+
+  def real(type, event = nil, stream = nil)
+    REAL_FRAMES.select { |frame| frame['type'] == type && (event.nil? || frame['event'] == event) && (stream.nil? || frame['stream'] == stream) }
+  end
+
+  def test_every_kind_of_real_frame_decodes_into_its_struct
+    parser = Stream::Parser
+    events = REAL_FRAMES.map { |frame| parser.parse(:trading, JSON.generate(frame)) }
+
+    refute(events.any? { |event| event.is_a?(Stream::Unknown) }, 'a real frame was not recognised')
+    assert_equal REAL_FRAMES.map { |frame| frame['type'] }, events.map { |event| event.raw['type'] }
+
+    orders = events.grep(Stream::OrderUpdate)
+    assert_equal %w[canceled created filled replaced updated], orders.map(&:event).uniq.sort
+    orders.each do |update|
+      assert_instance_of TradersPost::Order, update.order, "the #{update.event} order was not decoded: #{update.raw['data']}"
+      assert_equal update.raw['data']['id'], update.order.id
+      assert_equal update.raw['data']['status'], update.order.status
+      assert_equal update.raw['data']['quantity'], update.order.quantity
+      assert_equal update.raw['data']['filled_quantity'], update.order.filled_quantity
+      assert_equal update.raw['data']['limit_price'].to_s, update.order.limit_price.to_s
+      assert_instance_of String, update.order.quantity
+      assert_equal 'orders', update.raw['stream']
+      assert_instance_of Integer, update.seq
+      assert_equal 'alpaca', update.broker_slug
+    end
+    filled = orders.find { |update| update.event == 'filled' }
+    assert_equal filled.raw['fill'], filled.fill
+    assert_equal 'filled', filled.order.status
+
+    positions = events.grep(Stream::PositionUpdate)
+    refute_empty positions
+    positions.each do |change|
+      assert_equal change.raw['data']['symbol'], change.symbol
+      assert_equal change.raw['data']['quantity'], change.quantity
+      assert_equal change.raw['data']['closed'], change.closed
+      assert_equal change.raw['data']['side'], change.side
+      assert(change.raw['data']['average_entry_price'] == change.average_entry_price)
+    end
+    assert(positions.any? { |change| change.average_entry_price.nil? }, 'the real position change has a null average_entry_price')
+
+    snapshots = events.grep(Stream::Snapshot)
+    orders_snapshot = snapshots.find { |snapshot| snapshot.stream == 'orders' }
+    positions_snapshot = snapshots.find { |snapshot| snapshot.stream == 'positions' }
+    assert_equal orders_snapshot.raw['data'].size, orders_snapshot.items.size
+    orders_snapshot.items.each { |item| assert_instance_of TradersPost::Order, item }
+    assert_equal positions_snapshot.raw['data'], positions_snapshot.items
+    assert_equal 'subscribe', orders_snapshot.reason
+
+    quote = events.grep(Stream::Quote).first
+    assert_equal real('quote').first['data']['symbol'], quote.symbol
+    assert_instance_of String, quote.bid
+    assert_equal :trading, quote.endpoint
+  end
+
+  def test_real_frames_replayed_by_the_gateway_reach_the_consumer_typed
+    market, = build(%w[real], market: %w[BTC-USD])
+    quotes = collect(market) { |_, all| :done if all.grep(Stream::Quote).size >= real('quote').size }.grep(Stream::Quote)
+    assert_equal real('quote').map { |frame| frame['data']['last'] }, quotes.map(&:last)
+
+    trading, = build(%w[real], market: nil, trading: true)
+    events = collect(trading) { |_, all| :done if all.grep(Stream::OrderUpdate).size >= real('order').size && all.grep(Stream::PositionUpdate).size >= real('position').size }
+
+    assert_equal real('order').map { |frame| frame['event'] }, events.grep(Stream::OrderUpdate).map(&:event)
+    assert(events.grep(Stream::OrderUpdate).all? { |update| update.order.is_a?(TradersPost::Order) })
+    assert_equal real('position').map { |frame| frame['data']['quantity'] }, events.grep(Stream::PositionUpdate).map(&:quantity)
+    assert_equal 2, events.grep(Stream::Snapshot).size
+    assert_empty events.grep(Stream::Unknown)
   end
 
   def test_a_gateway_url_replaces_scheme_host_and_port_of_the_session_address_and_keeps_its_path

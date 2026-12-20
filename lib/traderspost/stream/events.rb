@@ -16,6 +16,7 @@ module TradersPost
     Quote = Struct.new(:endpoint, :ts, :subscriptions, :source, :symbol, :asset_class, :bid, :ask, :last, :mark, :quoted_at, :status, :raw, keyword_init: true)
     # `order` is a {TradersPost::Order} (nil when the message could not be read as one: see `raw`), `fill` the execution, if any.
     OrderUpdate = Struct.new(:endpoint, :ts, :subscriptions, :connection_account_id, :mode, :broker_slug, :platform_broker_slug, :seq, :event, :order, :fill, :raw, keyword_init: true)
+    # A position change, not a full position: `closed` is true once the position is flat, and `average_entry_price` is nil when the broker gives none.
     PositionUpdate = Struct.new(
       :endpoint, :ts, :subscriptions, :connection_account_id, :mode, :broker_slug, :platform_broker_slug, :seq,
       :symbol, :asset_class, :side, :quantity, :closed, :average_entry_price, :raw, keyword_init: true
