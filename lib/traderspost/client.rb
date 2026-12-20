@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+require 'uri'
+
+module TradersPost
+  # The TradersPost API: `TradersPost::Client.new(token)`, then one reader per group of operations (`client.strategies.list`).
+  #
+  # A client holds no state a call changes, so one instance is shared by every thread of a program.
+  class Client
+    DEFAULT_BASE_URL = 'https://api.traderspost.io'
+    DEFAULT_TIMEOUT = 30
+    DEFAULT_MAX_RETRIES = 2
+
+    # @param token [String, nil] a personal API token or an OAuth access token; `ENV['TRADERSPOST_TOKEN']` when omitted
+    # @param base_url [String, nil] the API's address; `ENV['TRADERSPOST_BASE_URL']` when omitted, then the production API
+    # @param timeout [Numeric] seconds a call may take, in total
+    # @param max_retries [Integer] how many times a call is repeated after a 429, a 502, 503 or 504 or a broken connection (0 turns retries off)
+    # @param http_client [#call, nil] sends a prepared `Typhoeus::Request` and answers a `Typhoeus::Response`: a stub in a test, or
+    #   `->(request) { request.run }` with your own hooks. The default runs the request.
+    # @param user_agent [String, nil] appended to the User-Agent of every request
+    # @param sleeper [#call, nil] waits before a retry, given the seconds: a test passes a lambda that does not sleep
+    # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA
+    # @param proxy [String, nil] an HTTP proxy, `http://host:port`
+    # @param verify_ssl [Boolean] false turns the TLS checks off: for a test server, never in production
+    # @raise [ArgumentError] when there is no token, or an option is out of range
+    def initialize(token = nil, base_url: nil, timeout: DEFAULT_TIMEOUT, max_retries: DEFAULT_MAX_RETRIES, http_client: nil, user_agent: nil,
+                   sleeper: nil, ca_file: nil, proxy: nil, verify_ssl: true)
+      token = ENV.fetch('TRADERSPOST_TOKEN', nil) if token.nil?
+      raise ArgumentError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.strip.empty?
+      raise ArgumentError, 'timeout must be a positive number of seconds' unless timeout.is_a?(Numeric) && timeout.positive?
+      raise ArgumentError, 'max_retries must be 0 or more' unless max_retries.is_a?(Integer) && max_retries >= 0
+      raise ArgumentError, 'http_client must respond to #call' unless http_client.nil? || http_client.respond_to?(:call)
+
+      raise ArgumentError, 'sleeper must respond to #call' unless sleeper.nil? || sleeper.respond_to?(:call)
+
+      base_url = [base_url, ENV.fetch('TRADERSPOST_BASE_URL', nil), DEFAULT_BASE_URL].find { |url| !url.nil? && !url.to_s.empty? }
+      uri = begin
+        URI(base_url)
+      rescue URI::InvalidURIError
+        nil
+      end
+      raise ArgumentError, 'base_url must be an http or https address' unless uri.is_a?(URI::HTTP) && uri.host
+
+      configuration = Configuration.new
+      configuration.scheme = uri.scheme
+      configuration.host = uri.port == uri.default_port ? uri.host : "#{uri.host}:#{uri.port}"
+      configuration.base_path = uri.path
+      configuration.access_token = token.to_s
+      configuration.timeout = timeout
+      configuration.ssl_ca_cert = ca_file unless ca_file.nil?
+      configuration.verify_ssl = verify_ssl
+      configuration.verify_ssl_host = verify_ssl
+
+      agent = "traderspost-ruby/#{VERSION}"
+      agent = "#{agent} #{user_agent}" unless user_agent.nil? || user_agent.to_s.empty?
+      @base_url = base_url
+      @ca_file = ca_file
+      @verify_ssl = verify_ssl
+      @proxy = proxy
+
+      register_resources(
+        Transport.new(configuration, max_retries: max_retries, http_client: http_client, user_agent: agent, sleeper: sleeper, proxy: proxy)
+      )
+    end
+
+    # The same client, answering a {Response} (the result in `data`, with `status`, `headers`, `request_id`, `retry_after` and
+    # `idempotent_replayed?`) instead of the bare result: `client.with_response.orders.create(id, order)`.
+    # The `*_all` enumerators answer their items as before.
+    def with_response
+      ResponseClient.new(self, @resource_names)
+    end
+
+    # Real-time quotes, orders and positions over WebSockets. Needs the `websocket-driver` gem. See {TradersPost::Stream}.
+    #
+    #   client.stream(market: %w[AAPL MSFT], trading: true).each { |event| puts event.class }
+    #
+    # @param market [Array<String>, Hash, nil] the symbols to follow
+    # @param trading [true, Hash, nil] `true` for orders and positions
+    # @return [TradersPost::Stream]
+    def stream(market: nil, trading: nil, **options)
+      Stream.new(self, market: market, trading: trading, **{ ca_file: @ca_file, verify_ssl: @verify_ssl, proxy: @proxy }.merge(options))
+    end
+
+    # The token is left out on purpose.
+    def inspect
+      "#<#{self.class.name} base_url=#{@base_url.inspect}>"
+    end
+  end
+end
