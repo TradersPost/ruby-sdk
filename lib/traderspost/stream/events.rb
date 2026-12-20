@@ -39,8 +39,9 @@ module TradersPost
     # - `:renew_failed`: the session could not be renewed before it ends; the client tries again in 30 seconds, and reconnects if the session ends;
     # - `:silent`: nothing arrived for `silence_limit` seconds, so the socket is closed and a reconnect follows;
     # - `:reconnecting`: the client waits `wait` seconds and then connects again.
-    # `wait` is the seconds before the next attempt (only for `:reconnecting`).
-    Notice = Struct.new(:endpoint, :kind, :message, :wait, keyword_init: true)
+    # `wait` is the seconds before the next attempt and `attempt` its number, counted from 1 (the first reconnect after a connection that
+    # stayed up is attempt 1, the next failed one 2, and so on); both are only set for `:reconnecting`.
+    Notice = Struct.new(:endpoint, :kind, :message, :wait, :attempt, keyword_init: true)
     # A socket ended. `action` is `:reconnect` (the client does it), `:stop` (idle or replaced: reconnect only when you want to) or
     # `:fatal` (access removed or a protocol error: the stream raises {StreamClosedError} next).
     Closed = Struct.new(:endpoint, :code, :reason, :action, keyword_init: true)

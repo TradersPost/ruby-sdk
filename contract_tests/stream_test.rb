@@ -168,6 +168,16 @@ class FakeClient
   end
 end
 
+# Sessions whose addresses are the production ones, which the tests reach only through `gateway_url:`.
+class RemoteClient < FakeClient
+  def open(**)
+    session = super
+    session.endpoints.market.url = 'wss://api.invalid.example/stream/market'
+    session.endpoints.trading.url = 'wss://api.invalid.example/stream/trading'
+    session
+  end
+end
+
 class FakeClock
   def initialize = (@now = 1000.0)
   def call = @now
@@ -372,6 +382,73 @@ class StreamTest < Minitest::Test
     collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
 
     assert_equal [1.5, 2.5, 4.5, 8.5, 16.5, 30.5], waits
+  end
+
+  def test_a_gateway_url_replaces_scheme_host_and_port_of_the_session_address_and_keeps_its_path
+    client = RemoteClient.new(@gateway, %w[ok])
+    stream = Stream.new(client, market: %w[AAPL], poll_interval: 0.01, sleeper: ->(_) {}, gateway_url: "http://127.0.0.1:#{@gateway.port}")
+    @streams << stream
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_instance_of Stream::Quote, events.last
+    assert_equal 'ok-1', @gateway.entries(:handshake).first.ticket
+  end
+
+  def test_the_client_option_is_used_by_client_stream_and_a_stream_option_overrides_it
+    client = TradersPost::Client.new('t', http_client: ->(_) {}, gateway_url: 'wss://client.internal:8443')
+    seen = []
+    factory = ->(uri, **) { seen << uri.to_s && raise(IOError, 'stop here') }
+    stream = nil
+    [{}, { gateway_url: 'ws://stream.internal' }].each do |options|
+      stream = client.stream(market: %w[AAPL], poll_interval: 0.01, max_attempts: 0, socket_factory: factory, **options)
+      stream.define_singleton_method(:open_session) do
+        Struct.new(:subprotocol, :endpoints).new('traderspost.v1', Struct.new(:market, :trading).new(Struct.new(:url, :ticket, :expires_at).new('wss://api.example/stream/market?x=1', 't', nil), nil))
+      end
+      assert_raises(TradersPost::ConnectionError) { stream.each { nil } }
+    end
+
+    assert_equal ['wss://client.internal:8443/stream/market?x=1', 'ws://stream.internal/stream/market?x=1'], seen
+  end
+
+  def test_the_gateway_url_is_validated_and_normalised
+    ok = { 'wss://relay.internal:8443' => 'wss://relay.internal:8443', 'ws://127.0.0.1:9' => 'ws://127.0.0.1:9', 'http://localhost:3000' => 'ws://localhost:3000',
+           'https://relay.internal' => 'wss://relay.internal', 'HTTPS://Relay.internal:443/' => 'wss://Relay.internal', ' wss://[::1]:8443 ' => 'wss://[::1]:8443' }
+    ok.each { |given, origin| assert_equal origin, Stream.gateway_origin(given), given }
+    ['wss://relay.internal/stream', 'wss://relay.internal?x=1', 'wss://relay.internal#f', 'wss://user:pw@relay.internal', 'ftp://relay.internal', 'relay.internal:8443',
+     'wss://', 'wss://relay.internal:abc', 'not a url'].each do |bad|
+      error = assert_raises(ArgumentError, bad) { Stream.gateway_origin(bad) }
+      assert_includes error.message, 'is not a ws, wss, http or https address with a host and no path'
+    end
+  end
+
+  def test_the_gateway_url_comes_from_the_environment_and_the_option_wins
+    previous = ENV.fetch('TRADERSPOST_GATEWAY_URL', nil)
+    ENV['TRADERSPOST_GATEWAY_URL'] = 'https://env.internal:9443'
+
+    assert_equal 'wss://env.internal:9443', Stream.gateway_origin(nil)
+    assert_equal 'wss://env.internal:9443', Stream.gateway_origin('')
+    assert_equal 'ws://option.internal', Stream.gateway_origin('ws://option.internal')
+    assert_equal 'wss://env.internal:9443', TradersPost::Client.new('t').stream(market: %w[AAPL]).gateway_url
+    assert_equal 'ws://option.internal', TradersPost::Client.new('t', gateway_url: 'ws://option.internal').stream(market: %w[AAPL]).gateway_url
+    ENV['TRADERSPOST_GATEWAY_URL'] = 'wss://relay.internal/path'
+    assert_raises(ArgumentError) { TradersPost::Client.new('t') }
+  ensure
+    previous.nil? ? ENV.delete('TRADERSPOST_GATEWAY_URL') : ENV['TRADERSPOST_GATEWAY_URL'] = previous
+  end
+
+  def test_an_invalid_gateway_url_raises_when_the_client_or_the_stream_is_built
+    assert_raises(ArgumentError) { TradersPost::Client.new('t', gateway_url: 'wss://relay.internal/x') }
+    client = TradersPost::Client.new('t')
+    assert_raises(ArgumentError) { client.stream(market: %w[AAPL], gateway_url: 'ftp://relay.internal') }
+  end
+
+  def test_reconnect_notices_are_numbered_from_one_and_start_again_after_a_stable_connection
+    stream, = build(%w[c4509], jitter: -> { 0.0 })
+    events = collect(stream) { |_, all| :done if all.grep(Stream::Notice).count { |n| n.kind == :reconnecting } >= 3 }
+    reconnects = events.grep(Stream::Notice).select { |notice| notice.kind == :reconnecting }
+
+    assert_equal [1, 2, 3], reconnects.first(3).map(&:attempt)
+    assert_equal [1.0, 2.0, 4.0], reconnects.first(3).map(&:wait)
   end
 
   def test_stop_from_another_thread_wakes_a_backoff_at_once

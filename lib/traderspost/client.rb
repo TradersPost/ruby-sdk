@@ -22,9 +22,12 @@ module TradersPost
     # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA
     # @param proxy [String, nil] an HTTP proxy, `http://host:port`
     # @param verify_ssl [Boolean] false turns the TLS checks off: for a test server, never in production
+    # @param gateway_url [String, nil] streams only: connect to this WebSocket gateway (`wss://relay.internal:8443`) instead of the address a
+    #   session names; its scheme, host and port replace the session's and the path stays (`http` and `https` mean `ws` and `wss`).
+    #   `ENV['TRADERSPOST_GATEWAY_URL']` when omitted. REST calls still go to `base_url`.
     # @raise [ArgumentError] when there is no token, or an option is out of range
     def initialize(token = nil, base_url: nil, timeout: DEFAULT_TIMEOUT, max_retries: DEFAULT_MAX_RETRIES, http_client: nil, user_agent: nil,
-                   sleeper: nil, ca_file: nil, proxy: nil, verify_ssl: true)
+                   sleeper: nil, ca_file: nil, proxy: nil, verify_ssl: true, gateway_url: nil)
       token = ENV.fetch('TRADERSPOST_TOKEN', nil) if token.nil?
       raise ArgumentError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.strip.empty?
       raise ArgumentError, 'timeout must be a positive number of seconds' unless timeout.is_a?(Numeric) && timeout.positive?
@@ -57,6 +60,7 @@ module TradersPost
       @ca_file = ca_file
       @verify_ssl = verify_ssl
       @proxy = proxy
+      @gateway_url = Stream.gateway_origin(gateway_url)
 
       register_resources(
         Transport.new(configuration, max_retries: max_retries, http_client: http_client, user_agent: agent, sleeper: sleeper, proxy: proxy)
@@ -74,11 +78,12 @@ module TradersPost
     #
     #   client.stream(market: %w[AAPL MSFT], trading: true).each { |event| puts event.class }
     #
+    # @param gateway_url [String, nil] (in `options`) another gateway for this stream only; see {#initialize}
     # @param market [Array<String>, Hash, nil] the symbols to follow
     # @param trading [true, Hash, nil] `true` for orders and positions
     # @return [TradersPost::Stream]
     def stream(market: nil, trading: nil, **options)
-      Stream.new(self, market: market, trading: trading, **{ ca_file: @ca_file, verify_ssl: @verify_ssl, proxy: @proxy }.merge(options))
+      Stream.new(self, market: market, trading: trading, **{ ca_file: @ca_file, verify_ssl: @verify_ssl, proxy: @proxy, gateway_url: @gateway_url }.merge(options))
     end
 
     # The token is left out on purpose.

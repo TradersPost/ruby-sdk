@@ -76,6 +76,38 @@ module TradersPost
                                    "(without Bundler: `gem install websocket-driver`)."
     end
 
+    GATEWAY_ENVIRONMENT_VARIABLE = 'TRADERSPOST_GATEWAY_URL'
+    GATEWAY_SCHEMES = { 'ws' => 'ws', 'http' => 'ws', 'wss' => 'wss', 'https' => 'wss' }.freeze
+
+    # The gateway the streams connect to, as `scheme://host[:port]` (`wss://relay.internal:8443`; `http` and `https` mean `ws` and `wss`):
+    # the argument, else `TRADERSPOST_GATEWAY_URL`, else nil (the address a session names).
+    # @raise [ArgumentError] for a value with a path, a query, credentials, no host or another scheme
+    def self.gateway_origin(value = nil)
+      text = [value, ENV.fetch(GATEWAY_ENVIRONMENT_VARIABLE, nil)].map { |item| item.to_s.strip }.find { |item| !item.empty? }
+      return nil if text.nil?
+
+      invalid = ArgumentError.new("The gateway URL \"#{text}\" is not a ws, wss, http or https address with a host and no path.")
+      uri = begin
+        URI.parse(text)
+      rescue URI::InvalidURIError
+        raise invalid
+      end
+      scheme = GATEWAY_SCHEMES[uri.scheme.to_s.downcase]
+      raise invalid if scheme.nil? || uri.host.to_s.empty? || !['', '/'].include?(uri.path.to_s) || uri.query || uri.fragment || uri.userinfo || uri.opaque
+
+      port = uri.port && uri.port != uri.default_port ? ":#{uri.port}" : ''
+      "#{scheme}://#{uri.host}#{port}"
+    end
+
+    # The address to connect to: the session's `url` with the scheme, host and port of `gateway` (an origin from {gateway_origin}); its
+    # path and query stay. The session's own address when there is no gateway.
+    def self.move_to_gateway(url, gateway)
+      return url if gateway.nil?
+
+      moved = URI(url)
+      "#{gateway}#{moved.path}#{moved.query ? "?#{moved.query}" : ''}"
+    end
+
     # What went wrong, in words for a {Notice}: the API's own message for a {TradersPost::Error}, otherwise the exception's message, or
     # its class name when it has none. Never a ticket or a token.
     def self.reason(error)
@@ -264,7 +296,7 @@ module TradersPost
       end
 
       def run
-        uri = URI(@endpoint.url)
+        uri = URI(Stream.move_to_gateway(@endpoint.url, @stream.gateway_url))
         io = @stream.socket_factory.call(uri, ca_file: @stream.ca_file, connect_timeout: @stream.connect_timeout, verify_ssl: @stream.verify_ssl,
                                              proxy: @stream.proxy)
         begin
@@ -459,7 +491,7 @@ module TradersPost
             break
           end
           wait = delay(result, attempt - 1)
-          @stream.emit(Notice.new(endpoint: @name, kind: :reconnecting, message: "Reconnecting to the #{@name} stream in #{wait.round(2)} seconds.", wait: wait))
+          @stream.emit(Notice.new(endpoint: @name, kind: :reconnecting, message: "Reconnecting to the #{@name} stream in #{wait.round(2)} seconds.", wait: wait, attempt: attempt))
           @stream.pause(wait)
         end
       rescue StandardError => e
@@ -523,7 +555,7 @@ module TradersPost
     end
 
     attr_reader :ca_file, :connect_timeout, :verify_ssl, :poll_interval, :renew_before, :silence_limit, :ping_interval,
-                :max_attempts, :reconnect_replaced, :jitter, :socket_factory, :wall, :proxy
+                :max_attempts, :reconnect_replaced, :jitter, :socket_factory, :wall, :proxy, :gateway_url
 
     # @param client [TradersPost::Client]
     # @param market [Array<String>, Hash, nil] symbols to follow, or `{ symbols:, sources:, accounts:, min_interval_ms: }`
@@ -538,6 +570,8 @@ module TradersPost
     # @param ca_file [String, nil] PEM bundle for a private CA
     # @param verify_ssl [Boolean] false turns TLS verification off: for a test gateway only
     # @param proxy [String, nil] an HTTP proxy, `http://[user:password@]host:port`, the sockets tunnel through with CONNECT
+    # @param gateway_url [String, nil] connect to this gateway (`wss://relay.internal:8443`) instead of the address a session names: its
+    #   scheme, host and port replace the session's and the path stays; `TRADERSPOST_GATEWAY_URL` when omitted
     # @param socket_factory [#call, nil] `(uri, ca_file:, connect_timeout:, verify_ssl:, proxy:)` returns an IO; for tests
     # @param clock [#call, nil] monotonic seconds; for tests
     # @param wall_clock [#call, nil] the current `Time`; for tests
@@ -546,7 +580,7 @@ module TradersPost
     # @param poll_interval [Numeric] seconds a socket waits for data before it checks the timers and `stop`
     def initialize(client, market: nil, trading: nil, buffer: 1000, overflow: :block, reconnect_replaced: false, ping_interval: 20,
                    silence_limit: 60, renew_before: 180, max_attempts: nil, ca_file: nil, verify_ssl: true, connect_timeout: 10, proxy: nil,
-                   socket_factory: nil, clock: nil, wall_clock: nil, sleeper: nil, jitter: nil, poll_interval: 0.25)
+                   gateway_url: nil, socket_factory: nil, clock: nil, wall_clock: nil, sleeper: nil, jitter: nil, poll_interval: 0.25)
       raise ArgumentError, 'overflow must be :block or :drop_oldest' unless %i[block drop_oldest].include?(overflow)
       raise ArgumentError, 'buffer must be a positive Integer' unless buffer.is_a?(Integer) && buffer.positive?
 
@@ -555,6 +589,7 @@ module TradersPost
 
       @runners = commands.to_h { |name, command| [name, Runner.new(self, name, Subscriptions.new(name == :market ? 'm' : 't', [command]))] }
 
+      @gateway_url = Stream.gateway_origin(gateway_url)
       Stream.load_driver!
       @client = client
       @queue = EventQueue.new(buffer, overflow)

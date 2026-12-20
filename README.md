@@ -108,6 +108,7 @@ client = TradersPost::Client.new(
   user_agent: 'my-app/1.0',               # appended to the User-Agent
   ca_file: '/etc/ssl/my-ca.pem',          # a private certificate authority
   proxy: 'http://proxy.internal:3128',    # an HTTP proxy
+  gateway_url: 'wss://relay.internal:8443', # streams only: another gateway than the one a session names
   verify_ssl: true                        # false only for a test server
 )
 ```
@@ -120,6 +121,7 @@ client = TradersPost::Client.new(
 | `max_retries:` | `2` | See "Retries and idempotency". |
 | `user_agent:` | none | Added after `traderspost-ruby/<version>`. |
 | `ca_file:`, `proxy:`, `verify_ssl:` | system trust store, none, `true` | A PEM bundle of authorities to trust, an HTTP proxy, and the switch of the TLS checks. A failed TLS check raises a `TradersPost::ConnectionError` that says so. |
+| `gateway_url:` | `ENV['TRADERSPOST_GATEWAY_URL']`, else the address each streaming session gives | Streams only: connect `client.stream` to another WebSocket gateway (`wss://relay.internal:8443`), for a staging or local gateway or a relay. Its scheme, host and port replace those of the session's address and the path is kept; `http` and `https` mean `ws` and `wss`. A value with a path, a query, credentials, no host or another scheme raises `ArgumentError` at once (when the client is built, or `client.stream` with the option). It can be passed per stream: `client.stream(market: %w[AAPL], gateway_url: '...')`. The REST calls still go to `base_url`. The ticket is sent to that host: name only one you trust. |
 | `sleeper:` | `Kernel#sleep` | `->(seconds) { ... }`, called before each retry: a test passes one that does not sleep. |
 | `http_client:` | Typhoeus | Anything that responds to `call(request)`: it takes a `Typhoeus::Request` and answers a `Typhoeus::Response`. See "Testing your code". |
 
@@ -260,7 +262,7 @@ end
 
 `each` yields one struct per message: `Hello`, `Subscribed`, `Quote`, `OrderUpdate`, `PositionUpdate`, `Snapshot`, `AccountStatus`, `SourceStatus`, `AccessChanged`, `ErrorMessage`, `Goodbye` and the rest, all in `TradersPost::Stream`. Decimals are strings, as in REST. Each has `endpoint` (`:market` or `:trading`) and `raw`, the message as a Hash, so a field the gem does not know yet is still there. A message type the gem does not know arrives as `Unknown`, never as an error. `Notice` and `Closed` tell you what the client did. Without a block, `each` returns an `Enumerator`.
 
-A `Notice` has `endpoint`, `kind`, `message` (a plain sentence, never a ticket or token) and, for a reconnect, `wait` (seconds). Its `kind` is one of:
+A `Notice` has `endpoint`, `kind`, `message` (a plain sentence, never a ticket or token) and, for a reconnect, `wait` (seconds) and `attempt`. Its `kind` is one of:
 
 | `kind` | Means | The client |
 |---|---|---|
@@ -268,7 +270,7 @@ A `Notice` has `endpoint`, `kind`, `message` (a plain sentence, never a ticket o
 | `:connect_failed` | The socket could not be opened or the handshake was refused (network, TLS, proxy, HTTP 503). | Waits (for the `Retry-After` when there is one) and tries again. |
 | `:renew_failed` | The session could not be renewed before it ends. | Tries again in 30 seconds, and reconnects when the session ends. |
 | `:silent` | Nothing arrived for `silence_limit` seconds (60). | Closes the socket and reconnects. |
-| `:reconnecting` | A reconnect is scheduled, `wait` seconds from now. | Reconnects. Subscriptions are sent again; a trading socket gets new snapshots. |
+| `:reconnecting` | A reconnect is scheduled, `wait` seconds from now. `attempt` is its number, counted from 1 (it starts again at 1 after a connection that stayed up 30 seconds). | Reconnects. Subscriptions are sent again; a trading socket gets new snapshots. |
 
 A `Closed` has `endpoint`, `code`, `reason` and `action` (`:reconnect`, `:stop` for `4409` and `4410`, or `:fatal` for `4400` and `4403`).
 
@@ -292,7 +294,7 @@ The stream does the rest for you, on one thread for each endpoint:
 
 Messages wait in a queue of `buffer:` events (1000). With the default `overflow: :block`, a full queue stops the socket from being read, so a consumer that cannot keep up is closed by the server with `4509` and the stream reconnects and recovers from the snapshots; with `overflow: :drop_oldest` the oldest queued message is dropped instead, and `stream.dropped` counts them. Do slow work in another thread or queue, not in the `each` block.
 
-Other options: `ping_interval:`, `silence_limit:`, `renew_before:`, `max_attempts:` (consecutive failed reconnects before `TradersPost::ConnectionError`, never by default), `connect_timeout:`. The stream uses the client's `ca_file:` and `verify_ssl:`, which you can override per stream; the sockets go through the client's `proxy:` (`http://[user:password@]host:port`) with an HTTP CONNECT tunnel, and `proxy:` can be passed per stream. A token or ticket is never written to an error message or a `Notice`.
+Other options: `ping_interval:`, `silence_limit:`, `renew_before:`, `max_attempts:` (consecutive failed reconnects before `TradersPost::ConnectionError`, never by default), `connect_timeout:`. The stream uses the client's `ca_file:` and `verify_ssl:`, which you can override per stream; the sockets go through the client's `proxy:` (`http://[user:password@]host:port`) with an HTTP CONNECT tunnel, and `proxy:` can be passed per stream. `gateway_url:` (or `TRADERSPOST_GATEWAY_URL`) makes the stream connect to another gateway than the one a session names, as in the client options. A token or ticket is never written to an error message or a `Notice`.
 
 To test code that reads a stream without a network, pass `socket_factory:` (called with `(uri, ca_file:, connect_timeout:, verify_ssl:, proxy:)`, returns an IO), `clock:`, `wall_clock:`, `sleeper:` and `jitter:`, or build a stand-in for `client.stream` that returns an object with `each`.
 
