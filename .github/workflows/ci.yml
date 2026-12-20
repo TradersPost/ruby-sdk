@@ -1,0 +1,54 @@
+# Builds, tests and packages this SDK on every pull request and push to main, and weekly so a new release of a dependency or a
+# toolchain cannot break it unseen. It runs on the oldest and the newest language version the package supports. The package is
+# generated: this file comes from the TradersPost repository, so change it there, not here.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Ruby ${{ matrix.ruby }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CONTRACT_BASE_URL: http://127.0.0.1:8089
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.1', '3.3', '3.4']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - run: gem install --no-document typhoeus
+      - run: ruby -I lib -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
+      - name: Start the contract mock of the API
+        run: |
+          node contract/server.js 8089 &
+          for _ in $(seq 1 50); do curl -fsS http://127.0.0.1:8089/__requests >/dev/null && exit 0; sleep 0.2; done
+          echo 'the contract mock did not start' >&2
+          exit 1
+      - name: The contract tests run against the mock (they skip without it)
+        run: |
+          test -n "$CONTRACT_BASE_URL"
+          ruby -I lib -I contract_tests contract_tests/contract_test.rb
+      - name: The gem builds
+        run: gem build traderspost.gemspec
+      - name: The README quick start is the example, and the example compiles
+        run: |
+          node contract/check-readme.js README.md examples/quickstart.rb ruby
+          ruby -c examples/quickstart.rb
