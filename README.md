@@ -8,7 +8,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 | Package | gem `traderspost` (`require 'traderspost'`) |
 | Requires | Ruby 3.1 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Version 0.3.0 is published to RubyGems. |
+| Status | **Preview.** Version 0.3.1 is published to RubyGems. |
 
 ## Install
 
