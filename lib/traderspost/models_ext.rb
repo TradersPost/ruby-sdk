@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+require 'json'
+
+module TradersPost
+  # What the generated models are given on load. Not part of the public API.
+  module ModelExtensions
+    # The members that are set, by their wire names.
+    def to_h
+      to_hash
+    end
+
+    def to_json(*args)
+      JSON.generate(to_hash, *args)
+    end
+
+    # `#<TradersPost::Strategy id="..." name="Momentum">`: the members that are set, nothing else.
+    def inspect
+      members = self.class.acceptable_attribute_map.keys.filter_map do |name|
+        value = public_send(name)
+        " #{name}=#{value.inspect}" unless value.nil?
+      end
+
+      "#<#{self.class.name}#{members.join}>"
+    end
+  end
+
+  # Turns what the generated API methods refuse to send (a limit above its maximum, a required argument that is nil) into a
+  # {InvalidArgumentError} with a readable message, so it is told apart from a mistake in the program.
+  module ModelErrors
+    REFUSALS = /\A(invalid value for|.+ cannot be nil|the character length|the array length)/.freeze
+
+    def self.translate
+      yield
+    rescue ArgumentError => e
+      raise unless REFUSALS.match?(e.message)
+
+      raise InvalidArgumentError, clean(e.message)
+    end
+
+    def self.clean(message)
+      message
+        .gsub(/invalid value for "(?:opts\[:")?(\w+)(?:"\])?"(?: when calling [\w.]+)?,? ?/, '\1 ')
+        .gsub(/ when calling [\w.]+/, '')
+        .sub(/\.?\z/, '.')
+    end
+  end
+
+  # Stands between a resource and the generated API class it calls, to turn the refusals of the generated code into {InvalidArgumentError}.
+  class ApiShield
+    def initialize(api)
+      @api = api
+    end
+
+    def method_missing(name, *args, &block)
+      return super unless @api.respond_to?(name)
+
+      ModelErrors.translate { @api.public_send(name, *args, &block) }
+    end
+
+    def respond_to_missing?(name, include_private = false)
+      @api.respond_to?(name, include_private) || super
+    end
+  end
+
+  ApiModelBase.include(ModelExtensions)
+
+  class Signal
+    # The payload as the models take it: snake_case symbol keys (`order_type`, `limit_price`), whichever style the API echoed it in
+    # (the webhook's camelCase `orderType`). Members the server added, such as `time`, are kept.
+    #
+    # @return [Hash{Symbol => Object}]
+    def payload_attributes
+      underscore(payload || {})
+    end
+
+    private
+
+    def underscore(value)
+      case value
+      when Hash then value.to_h { |key, inner| [key.to_s.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase.to_sym, underscore(inner)] }
+      when Array then value.map { |inner| underscore(inner) }
+      else value
+      end
+    end
+  end
+end
