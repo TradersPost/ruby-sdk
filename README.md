@@ -376,7 +376,7 @@ client.account.get.name # => "Wage Capital"
 ## Versioning
 
 The gem follows [semantic versioning](https://semver.org). Until 1.0.0 a minor version may change the public API: pin it
-(`gem 'traderspost', '~> 0.1.0'`). The public API is what this README describes: the client, its resources, the models and the errors.
+(`gem 'traderspost', '~> 0.2.0'`). The public API is what this README describes: the client, its resources, the models and the errors.
 The classes of the generated plumbing are private constants.
 
 ## Documentation
