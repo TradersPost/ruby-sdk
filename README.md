@@ -190,6 +190,8 @@ Error
 |- ConnectionError           no answer: refused, reset, DNS, TLS (`cause` keeps the reason)
 |- TimeoutError              the deadline passed, in the headers or in the body (`cause` keeps the reason)
 |- ConfigurationError        a bad option, base URL or gateway URL, or no token
+|  `- StreamDependencyError  `client.stream` without the `websocket-driver` gem
+|- StreamClosedError         a stream ended for good (`close_code`, `endpoint`): close 4403 or 4400
 `- InvalidArgumentError      a value or keyword the gem refuses before sending anything (a `limit` above 100, an unknown keyword)
 ```
 
@@ -270,9 +272,9 @@ one. Read the state, then decide. Any other 4xx is not worth repeating.
 
 ## Streaming
 
-`client.stream` follows quotes, orders and positions in real time over the two WebSocket endpoints of the API (see [Streaming](public-api-streaming.md) for the protocol). It needs one extra gem, `websocket-driver`, which the REST client does not use: add `gem 'websocket-driver', '~> 0.7'` to your `Gemfile` (see [Install](#install)). Without it, `client.stream` raises `TradersPost::StreamDependencyError`, whose message names that line.
+`client.stream` follows quotes, orders and positions in real time over the two WebSocket endpoints of the API (see [Streaming](https://docs.traderspost.io/docs/developer-resources/public-api-streaming) for the protocol). It needs one extra gem, `websocket-driver`, which the REST client does not use: add `gem 'websocket-driver', '~> 0.7'` to your `Gemfile` (see [Install](#install)). Without it, `client.stream` raises `TradersPost::StreamDependencyError`, whose message names that line.
 
-A **TradersPost Paper** account cannot stream: it is not in the session's accounts, and the REST routes are the way to follow it (poll `orders.list` and `positions.list`). Use a broker's own paper account to stream. A token whose account has no streamable account gets `422 no_streamable_accounts` ([Streaming](public-api-streaming.md)).
+A **TradersPost Paper** account cannot stream: it is not in the session's accounts, and the REST routes are the way to follow it (poll `orders.list` and `positions.list`). Use a broker's own paper account to stream. A token whose account has no streamable account gets `422 no_streamable_accounts` ([Streaming](https://docs.traderspost.io/docs/developer-resources/public-api-streaming)).
 
 ```ruby
 require 'traderspost'
@@ -319,7 +321,7 @@ answers, so `OrderUpdate#order` is a `TradersPost::Order`, the very model `clien
 `limit_price`, `average_fill_price`, `status`, `legs` ...), with decimals as strings, and a `nil` member the broker did not report. Keep one code path for both.
 `OrderUpdate#event` is what happened (`created`, `updated`, `partially_filled`, `filled`, `canceled`, `rejected`, `expired`, `replaced`), `#fill` the execution of a fill (`execution_id`, `quantity`, `price`),
 and `#seq` rises by one per account and stream, so a gap in it means a missed message. `Snapshot#items` are `TradersPost::Order`s for the `orders` stream
-and Hashes for `positions`. [Streaming](public-api-streaming.md#example-frames) shows each frame with its Ruby object.
+and Hashes for `positions`. [Streaming](https://docs.traderspost.io/docs/developer-resources/public-api-streaming#example-frames) shows each frame with its Ruby object.
 
 Change what you follow while it runs: `stream.subscribe(:market, %w[TSLA])` (or `stream.subscribe(:trading, channels: %w[orders])`) sends the subscription on the live socket within a fraction of a second, repeats it after every reconnect, and answers an id (`"m2"`). `stream.unsubscribe(id)` ends it; the subscriptions you started with are `"m1"` (market) and `"t1"` (trading). Both are safe from any thread, and `subscribe` raises `TradersPost::InvalidArgumentError` for an endpoint the stream was not built with.
 
