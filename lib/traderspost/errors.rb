@@ -7,7 +7,8 @@ module TradersPost
   #
   #     Error                       (root)
   #     |- ApiError                 the API answered: status, code, problem, body, headers, request_id, retry_after
-  #     |  |- ValidationError       400, 422 (`errors` lists the refused fields)
+  #     |  |- BadRequestError       400
+  #     |  |- ValidationError       422 (`errors` lists the refused fields)
   #     |  |- AuthenticationError   401
   #     |  |- PaymentRequiredError  402
   #     |  |- PermissionError       403 (`required_scopes`)
@@ -103,7 +104,11 @@ module TradersPost
   # The API answered with a status that is not a success. A status without a class of its own (405, 410, 413, ...) raises this class itself.
   class ApiError < Error; end
 
-  # 400 and 422: the request is invalid. `errors` has an entry per violation, each with a `field` and a `message`.
+  # 400: the request is malformed (a cursor that is not one, a body that is not JSON).
+  class BadRequestError < ApiError; end
+
+  # 422: a value is refused. `errors` has an entry per violation, each with a `field` and a `message`; it is empty when the whole request is
+  # refused (`order_refused`, `idempotency_key_reused`), so switch on `code`.
   class ValidationError < ApiError
     # @return [Array<ProblemError>]
     def errors

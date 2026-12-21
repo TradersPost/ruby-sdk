@@ -94,6 +94,7 @@ class FakeGateway
   def connected(driver, io, state)
     state[:ticket] = driver.env['HTTP_AUTHORIZATION'].to_s.sub(/\ABearer /, '')
     record(:handshake, state[:ticket], driver.env['HTTP_SEC_WEBSOCKET_PROTOCOL'])
+    record(:path, state[:ticket], driver.env['PATH_INFO'].to_s)
     if state[:ticket].start_with?('hs503')
       io.write("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 7\r\nContent-Length: 0\r\n\r\n")
       io.close
@@ -670,6 +671,21 @@ class StreamTest < Minitest::Test
     assert_equal 'ok-1', @gateway.entries(:handshake).first.ticket
   end
 
+  def test_a_gateway_url_with_a_path_keeps_it_as_a_prefix_of_the_stream_path_without_a_double_slash
+    ['', '/', '/prefix', '/prefix/', '/a/b'].each do |path|
+      gateway = FakeGateway.new
+      client = RemoteClient.new(gateway, %w[ok])
+      stream = Stream.new(client, market: %w[AAPL], trading: true, poll_interval: 0.01, sleeper: ->(_) {}, gateway_url: "http://127.0.0.1:#{gateway.port}#{path}")
+      collect(stream) { |_, events| :done if events.grep(Stream::Quote).size >= 2 }
+      prefix = path.sub(%r{/+\z}, '')
+
+      assert_equal ["#{prefix}/stream/market", "#{prefix}/stream/trading"], gateway.entries(:path).map(&:value).sort, path
+    ensure
+      stream&.stop
+      gateway&.stop
+    end
+  end
+
   def test_the_client_option_is_used_by_client_stream_and_a_stream_option_overrides_it
     client = TradersPost::Client.new('t', http_client: ->(_) {}, gateway_url: 'wss://client.internal:8443')
     seen = []
@@ -688,12 +704,13 @@ class StreamTest < Minitest::Test
 
   def test_the_gateway_url_is_validated_and_normalised
     ok = { 'wss://relay.internal:8443' => 'wss://relay.internal:8443', 'ws://127.0.0.1:9' => 'ws://127.0.0.1:9', 'http://localhost:3000' => 'ws://localhost:3000',
-           'https://relay.internal' => 'wss://relay.internal', 'HTTPS://Relay.internal:443/' => 'wss://Relay.internal', ' wss://[::1]:8443 ' => 'wss://[::1]:8443' }
-    ok.each { |given, origin| assert_equal origin, Stream.gateway_origin(given), given }
-    ['wss://relay.internal/stream', 'wss://relay.internal?x=1', 'wss://relay.internal#f', 'wss://user:pw@relay.internal', 'ftp://relay.internal', 'relay.internal:8443',
+           'https://relay.internal' => 'wss://relay.internal', 'HTTPS://Relay.internal:443/' => 'wss://Relay.internal', ' wss://[::1]:8443 ' => 'wss://[::1]:8443',
+           'wss://proxy.example/tp' => 'wss://proxy.example/tp', 'https://proxy.example/tp/' => 'wss://proxy.example/tp', 'ws://h:9/a/b//' => 'ws://h:9/a/b' }
+    ok.each { |given, base| assert_equal base, Stream.gateway_base(given), given }
+    ['wss://relay.internal/stream?x=1', 'wss://relay.internal?x=1', 'wss://relay.internal#f', 'wss://user:pw@relay.internal', 'ftp://relay.internal', 'relay.internal:8443',
      'wss://', 'wss://relay.internal:abc', 'not a url'].each do |bad|
-      error = assert_raises(TradersPost::ConfigurationError, bad) { Stream.gateway_origin(bad) }
-      assert_includes error.message, 'is not a ws, wss, http or https address with a host and no path'
+      error = assert_raises(TradersPost::ConfigurationError, bad) { Stream.gateway_base(bad) }
+      assert_includes error.message, 'is not a ws, wss, http or https address with a host and no query, fragment or credentials'
     end
   end
 
@@ -701,18 +718,18 @@ class StreamTest < Minitest::Test
     previous = ENV.fetch('TRADERSPOST_GATEWAY_URL', nil)
     ENV['TRADERSPOST_GATEWAY_URL'] = 'https://env.internal:9443'
 
-    assert_nil Stream.gateway_origin(nil)
-    assert_nil Stream.gateway_origin('')
+    assert_nil Stream.gateway_base(nil)
+    assert_nil Stream.gateway_base('')
     assert_nil TradersPost::Client.new('t').stream(market: %w[AAPL]).gateway_url
     assert_equal 'ws://option.internal', TradersPost::Client.new('t', gateway_url: 'ws://option.internal').stream(market: %w[AAPL]).gateway_url
-    ENV['TRADERSPOST_GATEWAY_URL'] = 'wss://relay.internal/path'
+    ENV['TRADERSPOST_GATEWAY_URL'] = 'wss://relay.internal?bad'
     TradersPost::Client.new('t') # an invalid value in the environment is not even looked at
   ensure
     previous.nil? ? ENV.delete('TRADERSPOST_GATEWAY_URL') : ENV['TRADERSPOST_GATEWAY_URL'] = previous
   end
 
   def test_an_invalid_gateway_url_raises_when_the_client_or_the_stream_is_built
-    assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new('t', gateway_url: 'wss://relay.internal/x') }
+    assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new('t', gateway_url: 'wss://relay.internal/x?y=1') }
     client = TradersPost::Client.new('t')
     assert_raises(TradersPost::ConfigurationError) { client.stream(market: %w[AAPL], gateway_url: 'ftp://relay.internal') }
   end
@@ -933,7 +950,6 @@ class StreamTest < Minitest::Test
 
     assert_raises(OpenSSL::SSL::SSLError) { Stream.open_socket(uri, connect_timeout: 5) }
     Stream.open_socket(uri, ca_file: ca_file, connect_timeout: 5).close
-    Stream.open_socket(uri, verify_ssl: false, connect_timeout: 5).close
   ensure
     acceptor&.kill
     server&.close

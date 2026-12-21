@@ -48,9 +48,11 @@ jobs:
           strict ruby -w -I lib -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
       - name: Start the contract mock of the API
         timeout-minutes: 5
+        shell: bash
         run: |
           nohup node contract/server.js 8089 > mock.log 2>&1 &
           for _ in $(seq 1 50); do curl -fsS http://127.0.0.1:8089/__requests >/dev/null && exit 0; sleep 0.2; done
+          cat mock.log
           echo 'the contract mock did not start' >&2
           exit 1
       - name: The contract tests run against the mock (they skip without it)
@@ -81,9 +83,8 @@ jobs:
       - name: The gem builds
         timeout-minutes: 5
         run: gem build --strict traderspost.gemspec
-      - name: The README quick start is the example, and the example compiles
+      - name: The README quick start is the example, and every example compiles
         timeout-minutes: 5
         run: |
           node contract/check-readme.js README.md examples/quickstart.rb ruby
-          ruby -c examples/quickstart.rb
-          ruby -c examples/stream.rb
+          for example in examples/*.rb; do ruby -c "$example"; done

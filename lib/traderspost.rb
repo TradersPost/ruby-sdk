@@ -17,395 +17,397 @@ require 'traderspost/version'
 require 'traderspost/configuration'
 
 # Models
-require 'traderspost/models/account_details'
-require 'traderspost/models/account_status'
-require 'traderspost/models/allowed_sender'
-require 'traderspost/models/allowed_sides'
-require 'traderspost/models/amount_or_percent'
-require 'traderspost/models/asset_class'
-require 'traderspost/models/asset_support'
-require 'traderspost/models/broker'
-require 'traderspost/models/broker_account'
-require 'traderspost/models/broker_account_balance'
-require 'traderspost/models/broker_account_permissions'
-require 'traderspost/models/broker_capabilities'
-require 'traderspost/models/broker_failure'
-require 'traderspost/models/broker_failure_kind'
-require 'traderspost/models/broker_failure_next_step'
-require 'traderspost/models/broker_list'
-require 'traderspost/models/build_signal_input'
-require 'traderspost/models/buying_power'
-require 'traderspost/models/check_live_readiness_input'
-require 'traderspost/models/connect_broker'
-require 'traderspost/models/connect_step'
-require 'traderspost/models/connect_step_code'
-require 'traderspost/models/connection'
-require 'traderspost/models/connection_account'
-require 'traderspost/models/connection_account_delete_preview'
-require 'traderspost/models/connection_account_list'
-require 'traderspost/models/connection_account_mode_input'
-require 'traderspost/models/connection_account_reference'
-require 'traderspost/models/connection_account_selection'
-require 'traderspost/models/connection_account_summary'
-require 'traderspost/models/connection_account_to_delete'
-require 'traderspost/models/connection_account_toggle_change'
-require 'traderspost/models/connection_account_toggle_many_result'
-require 'traderspost/models/connection_account_toggle_preview'
-require 'traderspost/models/connection_account_toggle_result'
-require 'traderspost/models/connection_accounts_delete_many_outcome'
-require 'traderspost/models/connection_accounts_delete_many_previewed'
-require 'traderspost/models/connection_accounts_delete_many_written'
-require 'traderspost/models/connection_accounts_delete_outcome'
-require 'traderspost/models/connection_accounts_delete_previewed'
-require 'traderspost/models/connection_accounts_delete_written'
-require 'traderspost/models/connection_accounts_disable_many_outcome'
-require 'traderspost/models/connection_accounts_disable_many_previewed'
-require 'traderspost/models/connection_accounts_disable_many_written'
-require 'traderspost/models/connection_accounts_disable_outcome'
-require 'traderspost/models/connection_accounts_disable_previewed'
-require 'traderspost/models/connection_accounts_disable_written'
-require 'traderspost/models/connection_accounts_enable_many_outcome'
-require 'traderspost/models/connection_accounts_enable_many_previewed'
-require 'traderspost/models/connection_accounts_enable_many_written'
-require 'traderspost/models/connection_accounts_enable_outcome'
-require 'traderspost/models/connection_accounts_enable_previewed'
-require 'traderspost/models/connection_accounts_enable_written'
-require 'traderspost/models/connection_accounts_input'
-require 'traderspost/models/connection_accounts_lock_many_outcome'
-require 'traderspost/models/connection_accounts_lock_many_previewed'
-require 'traderspost/models/connection_accounts_lock_many_written'
-require 'traderspost/models/connection_accounts_lock_outcome'
-require 'traderspost/models/connection_accounts_lock_previewed'
-require 'traderspost/models/connection_accounts_lock_written'
-require 'traderspost/models/connection_accounts_orders_cancel_all_outcome'
-require 'traderspost/models/connection_accounts_orders_cancel_all_previewed'
-require 'traderspost/models/connection_accounts_orders_cancel_all_written'
-require 'traderspost/models/connection_accounts_orders_cancel_outcome'
-require 'traderspost/models/connection_accounts_orders_cancel_previewed'
-require 'traderspost/models/connection_accounts_orders_cancel_written'
-require 'traderspost/models/connection_accounts_orders_create_outcome'
-require 'traderspost/models/connection_accounts_orders_create_previewed'
-require 'traderspost/models/connection_accounts_orders_create_written'
-require 'traderspost/models/connection_accounts_orders_modify_outcome'
-require 'traderspost/models/connection_accounts_orders_modify_previewed'
-require 'traderspost/models/connection_accounts_orders_modify_written'
-require 'traderspost/models/connection_accounts_positions_close_all_outcome'
-require 'traderspost/models/connection_accounts_positions_close_all_previewed'
-require 'traderspost/models/connection_accounts_positions_close_all_written'
-require 'traderspost/models/connection_accounts_positions_close_outcome'
-require 'traderspost/models/connection_accounts_positions_close_previewed'
-require 'traderspost/models/connection_accounts_positions_close_written'
-require 'traderspost/models/connection_accounts_reset_outcome'
-require 'traderspost/models/connection_accounts_reset_previewed'
-require 'traderspost/models/connection_accounts_reset_written'
-require 'traderspost/models/connection_authorization'
-require 'traderspost/models/connection_creation'
-require 'traderspost/models/connection_creation_status'
-require 'traderspost/models/connection_delete_preview'
-require 'traderspost/models/connection_list'
-require 'traderspost/models/connection_next_step'
-require 'traderspost/models/connection_permissions'
-require 'traderspost/models/connection_probe'
-require 'traderspost/models/connection_reset'
-require 'traderspost/models/connection_reset_plan'
-require 'traderspost/models/connection_reset_preview'
-require 'traderspost/models/connection_to_delete'
-require 'traderspost/models/connection_toggle_change'
-require 'traderspost/models/connection_toggle_preview'
-require 'traderspost/models/connection_verification'
-require 'traderspost/models/connections_create_outcome'
-require 'traderspost/models/connections_create_previewed'
-require 'traderspost/models/connections_create_written'
-require 'traderspost/models/connections_delete_many_outcome'
-require 'traderspost/models/connections_delete_many_previewed'
-require 'traderspost/models/connections_delete_many_written'
-require 'traderspost/models/connections_delete_outcome'
-require 'traderspost/models/connections_delete_preview'
-require 'traderspost/models/connections_delete_previewed'
-require 'traderspost/models/connections_delete_written'
-require 'traderspost/models/connections_disable_many_outcome'
-require 'traderspost/models/connections_disable_many_previewed'
-require 'traderspost/models/connections_disable_many_written'
-require 'traderspost/models/connections_disable_outcome'
-require 'traderspost/models/connections_disable_previewed'
-require 'traderspost/models/connections_disable_written'
-require 'traderspost/models/connections_enable_many_outcome'
-require 'traderspost/models/connections_enable_many_previewed'
-require 'traderspost/models/connections_enable_many_written'
-require 'traderspost/models/connections_enable_outcome'
-require 'traderspost/models/connections_enable_previewed'
-require 'traderspost/models/connections_enable_written'
-require 'traderspost/models/connections_lock_many_outcome'
-require 'traderspost/models/connections_lock_many_previewed'
-require 'traderspost/models/connections_lock_many_written'
-require 'traderspost/models/connections_lock_outcome'
-require 'traderspost/models/connections_lock_previewed'
-require 'traderspost/models/connections_lock_written'
-require 'traderspost/models/create_connection_input'
-require 'traderspost/models/create_order_input'
-require 'traderspost/models/create_strategy_input'
-require 'traderspost/models/create_streaming_session_input'
-require 'traderspost/models/create_subscription_input'
-require 'traderspost/models/date_range'
-require 'traderspost/models/delete_many_result'
-require 'traderspost/models/delete_result'
-require 'traderspost/models/effective_sides'
-require 'traderspost/models/exchange'
-require 'traderspost/models/expiration_type'
-require 'traderspost/models/field_error'
-require 'traderspost/models/grant_strategy_access_input'
-require 'traderspost/models/ids_input'
-require 'traderspost/models/intrinsic_value'
-require 'traderspost/models/list_order_by'
-require 'traderspost/models/live_account'
-require 'traderspost/models/live_readiness'
-require 'traderspost/models/live_readiness_blocker'
-require 'traderspost/models/live_readiness_blocker_code'
-require 'traderspost/models/live_readiness_step'
-require 'traderspost/models/lock_connection_input'
-require 'traderspost/models/lock_connections_input'
-require 'traderspost/models/lock_duration'
-require 'traderspost/models/lock_preview'
-require 'traderspost/models/lock_result'
-require 'traderspost/models/lock_scope'
-require 'traderspost/models/locked_connection'
-require 'traderspost/models/market_hours'
-require 'traderspost/models/market_price_type'
-require 'traderspost/models/modifiable_order_field'
-require 'traderspost/models/modify_order_input'
-require 'traderspost/models/notification_choice'
-require 'traderspost/models/option_expiration'
-require 'traderspost/models/option_expirations'
-require 'traderspost/models/option_strike'
-require 'traderspost/models/option_strikes'
-require 'traderspost/models/option_type'
-require 'traderspost/models/option_type_filter'
-require 'traderspost/models/order'
-require 'traderspost/models/order_cancel'
-require 'traderspost/models/order_cancel_failure'
-require 'traderspost/models/order_cancel_preview'
-require 'traderspost/models/order_class'
-require 'traderspost/models/order_class_input'
-require 'traderspost/models/order_created'
-require 'traderspost/models/order_estimate'
-require 'traderspost/models/order_instruction'
-require 'traderspost/models/order_list'
-require 'traderspost/models/order_modified'
-require 'traderspost/models/order_modify_preview'
-require 'traderspost/models/order_plan'
-require 'traderspost/models/order_side'
-require 'traderspost/models/order_status'
-require 'traderspost/models/order_status_filter'
-require 'traderspost/models/order_type'
-require 'traderspost/models/order_type_setting'
-require 'traderspost/models/orders_cancel'
-require 'traderspost/models/orders_cancel_preview'
-require 'traderspost/models/pagination'
-require 'traderspost/models/position'
-require 'traderspost/models/position_close'
-require 'traderspost/models/position_close_failure'
-require 'traderspost/models/position_close_preview'
-require 'traderspost/models/position_closed'
-require 'traderspost/models/position_list'
-require 'traderspost/models/position_side'
-require 'traderspost/models/positions_close'
-require 'traderspost/models/positions_close_preview'
-require 'traderspost/models/problem'
-require 'traderspost/models/problem_error'
-require 'traderspost/models/profit_loss_value_type'
-require 'traderspost/models/quantity_calculation_method'
-require 'traderspost/models/quantity_setting'
-require 'traderspost/models/quantity_type'
-require 'traderspost/models/quote'
-require 'traderspost/models/quote_currency'
-require 'traderspost/models/quote_list'
-require 'traderspost/models/quote_status'
-require 'traderspost/models/reset_connection_account_input'
-require 'traderspost/models/sentiment'
-require 'traderspost/models/signal'
-require 'traderspost/models/signal_action'
-require 'traderspost/models/signal_build'
-require 'traderspost/models/signal_dry_run'
-require 'traderspost/models/signal_error'
-require 'traderspost/models/signal_expected'
-require 'traderspost/models/signal_list'
-require 'traderspost/models/signal_payload'
-require 'traderspost/models/signal_plan'
-require 'traderspost/models/signal_preview'
-require 'traderspost/models/signal_sender'
-require 'traderspost/models/signal_source'
-require 'traderspost/models/signal_status'
-require 'traderspost/models/signal_status_filter'
-require 'traderspost/models/signal_stop_loss'
-require 'traderspost/models/signal_submission'
-require 'traderspost/models/signal_take_profit'
-require 'traderspost/models/signal_verification'
-require 'traderspost/models/signal_verification_status'
-require 'traderspost/models/signals_submit_outcome'
-require 'traderspost/models/signals_submit_previewed'
-require 'traderspost/models/signals_submit_written'
-require 'traderspost/models/stop_loss_leg_input'
-require 'traderspost/models/stop_loss_order_type'
-require 'traderspost/models/stop_loss_setting'
-require 'traderspost/models/strategies_access_delete_many_outcome'
-require 'traderspost/models/strategies_access_delete_many_previewed'
-require 'traderspost/models/strategies_access_delete_many_written'
-require 'traderspost/models/strategies_access_grant_outcome'
-require 'traderspost/models/strategies_access_grant_previewed'
-require 'traderspost/models/strategies_access_grant_written'
-require 'traderspost/models/strategies_create_outcome'
-require 'traderspost/models/strategies_create_previewed'
-require 'traderspost/models/strategies_create_written'
-require 'traderspost/models/strategies_delete_many_outcome'
-require 'traderspost/models/strategies_delete_many_previewed'
-require 'traderspost/models/strategies_delete_many_written'
-require 'traderspost/models/strategies_delete_outcome'
-require 'traderspost/models/strategies_delete_preview'
-require 'traderspost/models/strategies_delete_previewed'
-require 'traderspost/models/strategies_delete_written'
-require 'traderspost/models/strategies_disable_many_outcome'
-require 'traderspost/models/strategies_disable_many_previewed'
-require 'traderspost/models/strategies_disable_many_written'
-require 'traderspost/models/strategies_disable_outcome'
-require 'traderspost/models/strategies_disable_previewed'
-require 'traderspost/models/strategies_disable_written'
-require 'traderspost/models/strategies_enable_many_outcome'
-require 'traderspost/models/strategies_enable_many_previewed'
-require 'traderspost/models/strategies_enable_many_written'
-require 'traderspost/models/strategies_enable_outcome'
-require 'traderspost/models/strategies_enable_previewed'
-require 'traderspost/models/strategies_enable_written'
-require 'traderspost/models/strategies_update_outcome'
-require 'traderspost/models/strategies_update_previewed'
-require 'traderspost/models/strategies_update_written'
-require 'traderspost/models/strategies_webhook_rotate_outcome'
-require 'traderspost/models/strategies_webhook_rotate_previewed'
-require 'traderspost/models/strategies_webhook_rotate_written'
-require 'traderspost/models/strategy'
-require 'traderspost/models/strategy_access'
-require 'traderspost/models/strategy_access_grant_preview'
-require 'traderspost/models/strategy_access_granted'
-require 'traderspost/models/strategy_access_list'
-require 'traderspost/models/strategy_access_revoke_preview'
-require 'traderspost/models/strategy_access_revoked'
-require 'traderspost/models/strategy_create_preview'
-require 'traderspost/models/strategy_delete_preview'
-require 'traderspost/models/strategy_list'
-require 'traderspost/models/strategy_style'
-require 'traderspost/models/strategy_to_delete'
-require 'traderspost/models/strategy_toggle_change'
-require 'traderspost/models/strategy_toggle_preview'
-require 'traderspost/models/strategy_update'
-require 'traderspost/models/strategy_update_preview'
-require 'traderspost/models/strategy_visibility'
-require 'traderspost/models/stream_channel'
-require 'traderspost/models/streaming_account'
-require 'traderspost/models/streaming_account_selection'
-require 'traderspost/models/streaming_endpoint'
-require 'traderspost/models/streaming_endpoints'
-require 'traderspost/models/streaming_limits'
-require 'traderspost/models/streaming_session'
-require 'traderspost/models/submit_signal_input'
-require 'traderspost/models/subscription'
-require 'traderspost/models/subscription_create_preview'
-require 'traderspost/models/subscription_delete_preview'
-require 'traderspost/models/subscription_draft'
-require 'traderspost/models/subscription_list'
-require 'traderspost/models/subscription_to_delete'
-require 'traderspost/models/subscription_toggle_change'
-require 'traderspost/models/subscription_toggle_preview'
-require 'traderspost/models/subscription_update_preview'
-require 'traderspost/models/subscriptions_create_outcome'
-require 'traderspost/models/subscriptions_create_previewed'
-require 'traderspost/models/subscriptions_create_written'
-require 'traderspost/models/subscriptions_delete_many_outcome'
-require 'traderspost/models/subscriptions_delete_many_previewed'
-require 'traderspost/models/subscriptions_delete_many_written'
-require 'traderspost/models/subscriptions_delete_outcome'
-require 'traderspost/models/subscriptions_delete_preview'
-require 'traderspost/models/subscriptions_delete_previewed'
-require 'traderspost/models/subscriptions_delete_written'
-require 'traderspost/models/subscriptions_disable_many_outcome'
-require 'traderspost/models/subscriptions_disable_many_previewed'
-require 'traderspost/models/subscriptions_disable_many_written'
-require 'traderspost/models/subscriptions_disable_outcome'
-require 'traderspost/models/subscriptions_disable_previewed'
-require 'traderspost/models/subscriptions_disable_written'
-require 'traderspost/models/subscriptions_enable_many_outcome'
-require 'traderspost/models/subscriptions_enable_many_previewed'
-require 'traderspost/models/subscriptions_enable_many_written'
-require 'traderspost/models/subscriptions_enable_outcome'
-require 'traderspost/models/subscriptions_enable_previewed'
-require 'traderspost/models/subscriptions_enable_written'
-require 'traderspost/models/subscriptions_update_outcome'
-require 'traderspost/models/subscriptions_update_previewed'
-require 'traderspost/models/subscriptions_update_written'
-require 'traderspost/models/take_profit_leg_input'
-require 'traderspost/models/take_profit_setting'
-require 'traderspost/models/ticker'
-require 'traderspost/models/ticker_asset_class'
-require 'traderspost/models/ticker_contract'
-require 'traderspost/models/ticker_list'
-require 'traderspost/models/ticker_rollover'
-require 'traderspost/models/ticker_rollover_check'
-require 'traderspost/models/ticker_rollover_log'
-require 'traderspost/models/ticker_status'
-require 'traderspost/models/time_in_force'
-require 'traderspost/models/time_in_force_input'
-require 'traderspost/models/toggle_many_result'
-require 'traderspost/models/toggle_result'
-require 'traderspost/models/token_scope'
-require 'traderspost/models/trade'
-require 'traderspost/models/trade_action_preview'
-require 'traderspost/models/trade_configuration'
-require 'traderspost/models/trade_list'
-require 'traderspost/models/trade_order'
-require 'traderspost/models/trade_status'
-require 'traderspost/models/trade_update_preview'
-require 'traderspost/models/trades_approve_outcome'
-require 'traderspost/models/trades_approve_previewed'
-require 'traderspost/models/trades_approve_written'
-require 'traderspost/models/trades_mark_read_outcome'
-require 'traderspost/models/trades_mark_read_previewed'
-require 'traderspost/models/trades_mark_read_written'
-require 'traderspost/models/trades_reject_outcome'
-require 'traderspost/models/trades_reject_previewed'
-require 'traderspost/models/trades_reject_written'
-require 'traderspost/models/trades_retry_outcome'
-require 'traderspost/models/trades_retry_previewed'
-require 'traderspost/models/trades_retry_written'
-require 'traderspost/models/trades_unqueue_outcome'
-require 'traderspost/models/trades_unqueue_previewed'
-require 'traderspost/models/trades_unqueue_written'
-require 'traderspost/models/trades_update_outcome'
-require 'traderspost/models/trades_update_previewed'
-require 'traderspost/models/trades_update_written'
-require 'traderspost/models/trading_mode'
-require 'traderspost/models/trading_window'
-require 'traderspost/models/trading_window_input'
-require 'traderspost/models/update_strategy_input'
-require 'traderspost/models/update_subscription_input'
-require 'traderspost/models/update_trade_input'
-require 'traderspost/models/webhook'
-require 'traderspost/models/webhook_rotation_preview'
-require 'traderspost/models/webhook_url'
-require 'traderspost/models/write_status'
+module TradersPost
+  autoload :AccountDetails, 'traderspost/models/account_details'
+  autoload :AccountStatus, 'traderspost/models/account_status'
+  autoload :AllowedSender, 'traderspost/models/allowed_sender'
+  autoload :AllowedSides, 'traderspost/models/allowed_sides'
+  autoload :AmountOrPercent, 'traderspost/models/amount_or_percent'
+  autoload :AssetClass, 'traderspost/models/asset_class'
+  autoload :AssetSupport, 'traderspost/models/asset_support'
+  autoload :Broker, 'traderspost/models/broker'
+  autoload :BrokerAccount, 'traderspost/models/broker_account'
+  autoload :BrokerAccountBalance, 'traderspost/models/broker_account_balance'
+  autoload :BrokerAccountPermissions, 'traderspost/models/broker_account_permissions'
+  autoload :BrokerCapabilities, 'traderspost/models/broker_capabilities'
+  autoload :BrokerFailure, 'traderspost/models/broker_failure'
+  autoload :BrokerFailureKind, 'traderspost/models/broker_failure_kind'
+  autoload :BrokerFailureNextStep, 'traderspost/models/broker_failure_next_step'
+  autoload :BrokerList, 'traderspost/models/broker_list'
+  autoload :BuildSignalInput, 'traderspost/models/build_signal_input'
+  autoload :BuyingPower, 'traderspost/models/buying_power'
+  autoload :CheckLiveReadinessInput, 'traderspost/models/check_live_readiness_input'
+  autoload :ConnectBroker, 'traderspost/models/connect_broker'
+  autoload :ConnectStep, 'traderspost/models/connect_step'
+  autoload :ConnectStepCode, 'traderspost/models/connect_step_code'
+  autoload :Connection, 'traderspost/models/connection'
+  autoload :ConnectionAccount, 'traderspost/models/connection_account'
+  autoload :ConnectionAccountDeletePreview, 'traderspost/models/connection_account_delete_preview'
+  autoload :ConnectionAccountList, 'traderspost/models/connection_account_list'
+  autoload :ConnectionAccountModeInput, 'traderspost/models/connection_account_mode_input'
+  autoload :ConnectionAccountReference, 'traderspost/models/connection_account_reference'
+  autoload :ConnectionAccountSelection, 'traderspost/models/connection_account_selection'
+  autoload :ConnectionAccountSummary, 'traderspost/models/connection_account_summary'
+  autoload :ConnectionAccountToDelete, 'traderspost/models/connection_account_to_delete'
+  autoload :ConnectionAccountToggleChange, 'traderspost/models/connection_account_toggle_change'
+  autoload :ConnectionAccountToggleManyResult, 'traderspost/models/connection_account_toggle_many_result'
+  autoload :ConnectionAccountTogglePreview, 'traderspost/models/connection_account_toggle_preview'
+  autoload :ConnectionAccountToggleResult, 'traderspost/models/connection_account_toggle_result'
+  autoload :ConnectionAccountsDeleteManyOutcome, 'traderspost/models/connection_accounts_delete_many_outcome'
+  autoload :ConnectionAccountsDeleteManyPreviewed, 'traderspost/models/connection_accounts_delete_many_previewed'
+  autoload :ConnectionAccountsDeleteManyWritten, 'traderspost/models/connection_accounts_delete_many_written'
+  autoload :ConnectionAccountsDeleteOutcome, 'traderspost/models/connection_accounts_delete_outcome'
+  autoload :ConnectionAccountsDeletePreviewed, 'traderspost/models/connection_accounts_delete_previewed'
+  autoload :ConnectionAccountsDeleteWritten, 'traderspost/models/connection_accounts_delete_written'
+  autoload :ConnectionAccountsDisableManyOutcome, 'traderspost/models/connection_accounts_disable_many_outcome'
+  autoload :ConnectionAccountsDisableManyPreviewed, 'traderspost/models/connection_accounts_disable_many_previewed'
+  autoload :ConnectionAccountsDisableManyWritten, 'traderspost/models/connection_accounts_disable_many_written'
+  autoload :ConnectionAccountsDisableOutcome, 'traderspost/models/connection_accounts_disable_outcome'
+  autoload :ConnectionAccountsDisablePreviewed, 'traderspost/models/connection_accounts_disable_previewed'
+  autoload :ConnectionAccountsDisableWritten, 'traderspost/models/connection_accounts_disable_written'
+  autoload :ConnectionAccountsEnableManyOutcome, 'traderspost/models/connection_accounts_enable_many_outcome'
+  autoload :ConnectionAccountsEnableManyPreviewed, 'traderspost/models/connection_accounts_enable_many_previewed'
+  autoload :ConnectionAccountsEnableManyWritten, 'traderspost/models/connection_accounts_enable_many_written'
+  autoload :ConnectionAccountsEnableOutcome, 'traderspost/models/connection_accounts_enable_outcome'
+  autoload :ConnectionAccountsEnablePreviewed, 'traderspost/models/connection_accounts_enable_previewed'
+  autoload :ConnectionAccountsEnableWritten, 'traderspost/models/connection_accounts_enable_written'
+  autoload :ConnectionAccountsInput, 'traderspost/models/connection_accounts_input'
+  autoload :ConnectionAccountsLockManyOutcome, 'traderspost/models/connection_accounts_lock_many_outcome'
+  autoload :ConnectionAccountsLockManyPreviewed, 'traderspost/models/connection_accounts_lock_many_previewed'
+  autoload :ConnectionAccountsLockManyWritten, 'traderspost/models/connection_accounts_lock_many_written'
+  autoload :ConnectionAccountsLockOutcome, 'traderspost/models/connection_accounts_lock_outcome'
+  autoload :ConnectionAccountsLockPreviewed, 'traderspost/models/connection_accounts_lock_previewed'
+  autoload :ConnectionAccountsLockWritten, 'traderspost/models/connection_accounts_lock_written'
+  autoload :ConnectionAccountsOrdersCancelAllOutcome, 'traderspost/models/connection_accounts_orders_cancel_all_outcome'
+  autoload :ConnectionAccountsOrdersCancelAllPreviewed, 'traderspost/models/connection_accounts_orders_cancel_all_previewed'
+  autoload :ConnectionAccountsOrdersCancelAllWritten, 'traderspost/models/connection_accounts_orders_cancel_all_written'
+  autoload :ConnectionAccountsOrdersCancelOutcome, 'traderspost/models/connection_accounts_orders_cancel_outcome'
+  autoload :ConnectionAccountsOrdersCancelPreviewed, 'traderspost/models/connection_accounts_orders_cancel_previewed'
+  autoload :ConnectionAccountsOrdersCancelWritten, 'traderspost/models/connection_accounts_orders_cancel_written'
+  autoload :ConnectionAccountsOrdersCreateOutcome, 'traderspost/models/connection_accounts_orders_create_outcome'
+  autoload :ConnectionAccountsOrdersCreatePreviewed, 'traderspost/models/connection_accounts_orders_create_previewed'
+  autoload :ConnectionAccountsOrdersCreateWritten, 'traderspost/models/connection_accounts_orders_create_written'
+  autoload :ConnectionAccountsOrdersModifyOutcome, 'traderspost/models/connection_accounts_orders_modify_outcome'
+  autoload :ConnectionAccountsOrdersModifyPreviewed, 'traderspost/models/connection_accounts_orders_modify_previewed'
+  autoload :ConnectionAccountsOrdersModifyWritten, 'traderspost/models/connection_accounts_orders_modify_written'
+  autoload :ConnectionAccountsPositionsCloseAllOutcome, 'traderspost/models/connection_accounts_positions_close_all_outcome'
+  autoload :ConnectionAccountsPositionsCloseAllPreviewed, 'traderspost/models/connection_accounts_positions_close_all_previewed'
+  autoload :ConnectionAccountsPositionsCloseAllWritten, 'traderspost/models/connection_accounts_positions_close_all_written'
+  autoload :ConnectionAccountsPositionsCloseOutcome, 'traderspost/models/connection_accounts_positions_close_outcome'
+  autoload :ConnectionAccountsPositionsClosePreviewed, 'traderspost/models/connection_accounts_positions_close_previewed'
+  autoload :ConnectionAccountsPositionsCloseWritten, 'traderspost/models/connection_accounts_positions_close_written'
+  autoload :ConnectionAccountsResetOutcome, 'traderspost/models/connection_accounts_reset_outcome'
+  autoload :ConnectionAccountsResetPreviewed, 'traderspost/models/connection_accounts_reset_previewed'
+  autoload :ConnectionAccountsResetWritten, 'traderspost/models/connection_accounts_reset_written'
+  autoload :ConnectionAuthorization, 'traderspost/models/connection_authorization'
+  autoload :ConnectionCreation, 'traderspost/models/connection_creation'
+  autoload :ConnectionCreationStatus, 'traderspost/models/connection_creation_status'
+  autoload :ConnectionDeletePreview, 'traderspost/models/connection_delete_preview'
+  autoload :ConnectionList, 'traderspost/models/connection_list'
+  autoload :ConnectionNextStep, 'traderspost/models/connection_next_step'
+  autoload :ConnectionPermissions, 'traderspost/models/connection_permissions'
+  autoload :ConnectionProbe, 'traderspost/models/connection_probe'
+  autoload :ConnectionReset, 'traderspost/models/connection_reset'
+  autoload :ConnectionResetPlan, 'traderspost/models/connection_reset_plan'
+  autoload :ConnectionResetPreview, 'traderspost/models/connection_reset_preview'
+  autoload :ConnectionToDelete, 'traderspost/models/connection_to_delete'
+  autoload :ConnectionToggleChange, 'traderspost/models/connection_toggle_change'
+  autoload :ConnectionTogglePreview, 'traderspost/models/connection_toggle_preview'
+  autoload :ConnectionVerification, 'traderspost/models/connection_verification'
+  autoload :ConnectionsCreateOutcome, 'traderspost/models/connections_create_outcome'
+  autoload :ConnectionsCreatePreviewed, 'traderspost/models/connections_create_previewed'
+  autoload :ConnectionsCreateWritten, 'traderspost/models/connections_create_written'
+  autoload :ConnectionsDeleteManyOutcome, 'traderspost/models/connections_delete_many_outcome'
+  autoload :ConnectionsDeleteManyPreviewed, 'traderspost/models/connections_delete_many_previewed'
+  autoload :ConnectionsDeleteManyWritten, 'traderspost/models/connections_delete_many_written'
+  autoload :ConnectionsDeleteOutcome, 'traderspost/models/connections_delete_outcome'
+  autoload :ConnectionsDeletePreview, 'traderspost/models/connections_delete_preview'
+  autoload :ConnectionsDeletePreviewed, 'traderspost/models/connections_delete_previewed'
+  autoload :ConnectionsDeleteWritten, 'traderspost/models/connections_delete_written'
+  autoload :ConnectionsDisableManyOutcome, 'traderspost/models/connections_disable_many_outcome'
+  autoload :ConnectionsDisableManyPreviewed, 'traderspost/models/connections_disable_many_previewed'
+  autoload :ConnectionsDisableManyWritten, 'traderspost/models/connections_disable_many_written'
+  autoload :ConnectionsDisableOutcome, 'traderspost/models/connections_disable_outcome'
+  autoload :ConnectionsDisablePreviewed, 'traderspost/models/connections_disable_previewed'
+  autoload :ConnectionsDisableWritten, 'traderspost/models/connections_disable_written'
+  autoload :ConnectionsEnableManyOutcome, 'traderspost/models/connections_enable_many_outcome'
+  autoload :ConnectionsEnableManyPreviewed, 'traderspost/models/connections_enable_many_previewed'
+  autoload :ConnectionsEnableManyWritten, 'traderspost/models/connections_enable_many_written'
+  autoload :ConnectionsEnableOutcome, 'traderspost/models/connections_enable_outcome'
+  autoload :ConnectionsEnablePreviewed, 'traderspost/models/connections_enable_previewed'
+  autoload :ConnectionsEnableWritten, 'traderspost/models/connections_enable_written'
+  autoload :ConnectionsLockManyOutcome, 'traderspost/models/connections_lock_many_outcome'
+  autoload :ConnectionsLockManyPreviewed, 'traderspost/models/connections_lock_many_previewed'
+  autoload :ConnectionsLockManyWritten, 'traderspost/models/connections_lock_many_written'
+  autoload :ConnectionsLockOutcome, 'traderspost/models/connections_lock_outcome'
+  autoload :ConnectionsLockPreviewed, 'traderspost/models/connections_lock_previewed'
+  autoload :ConnectionsLockWritten, 'traderspost/models/connections_lock_written'
+  autoload :CreateConnectionInput, 'traderspost/models/create_connection_input'
+  autoload :CreateOrderInput, 'traderspost/models/create_order_input'
+  autoload :CreateStrategyInput, 'traderspost/models/create_strategy_input'
+  autoload :CreateStreamingSessionInput, 'traderspost/models/create_streaming_session_input'
+  autoload :CreateSubscriptionInput, 'traderspost/models/create_subscription_input'
+  autoload :DateRange, 'traderspost/models/date_range'
+  autoload :DeleteManyResult, 'traderspost/models/delete_many_result'
+  autoload :DeleteResult, 'traderspost/models/delete_result'
+  autoload :EffectiveSides, 'traderspost/models/effective_sides'
+  autoload :Exchange, 'traderspost/models/exchange'
+  autoload :ExpirationType, 'traderspost/models/expiration_type'
+  autoload :FieldError, 'traderspost/models/field_error'
+  autoload :GrantStrategyAccessInput, 'traderspost/models/grant_strategy_access_input'
+  autoload :IdsInput, 'traderspost/models/ids_input'
+  autoload :IntrinsicValue, 'traderspost/models/intrinsic_value'
+  autoload :ListOrderBy, 'traderspost/models/list_order_by'
+  autoload :LiveAccount, 'traderspost/models/live_account'
+  autoload :LiveReadiness, 'traderspost/models/live_readiness'
+  autoload :LiveReadinessBlocker, 'traderspost/models/live_readiness_blocker'
+  autoload :LiveReadinessBlockerCode, 'traderspost/models/live_readiness_blocker_code'
+  autoload :LiveReadinessStep, 'traderspost/models/live_readiness_step'
+  autoload :LockConnectionInput, 'traderspost/models/lock_connection_input'
+  autoload :LockConnectionsInput, 'traderspost/models/lock_connections_input'
+  autoload :LockDuration, 'traderspost/models/lock_duration'
+  autoload :LockPreview, 'traderspost/models/lock_preview'
+  autoload :LockResult, 'traderspost/models/lock_result'
+  autoload :LockScope, 'traderspost/models/lock_scope'
+  autoload :LockedConnection, 'traderspost/models/locked_connection'
+  autoload :MarketHours, 'traderspost/models/market_hours'
+  autoload :MarketPriceType, 'traderspost/models/market_price_type'
+  autoload :ModifiableOrderField, 'traderspost/models/modifiable_order_field'
+  autoload :ModifyOrderInput, 'traderspost/models/modify_order_input'
+  autoload :NotificationChoice, 'traderspost/models/notification_choice'
+  autoload :OptionExpiration, 'traderspost/models/option_expiration'
+  autoload :OptionExpirations, 'traderspost/models/option_expirations'
+  autoload :OptionStrike, 'traderspost/models/option_strike'
+  autoload :OptionStrikes, 'traderspost/models/option_strikes'
+  autoload :OptionType, 'traderspost/models/option_type'
+  autoload :OptionTypeFilter, 'traderspost/models/option_type_filter'
+  autoload :Order, 'traderspost/models/order'
+  autoload :OrderCancel, 'traderspost/models/order_cancel'
+  autoload :OrderCancelFailure, 'traderspost/models/order_cancel_failure'
+  autoload :OrderCancelPreview, 'traderspost/models/order_cancel_preview'
+  autoload :OrderClass, 'traderspost/models/order_class'
+  autoload :OrderClassInput, 'traderspost/models/order_class_input'
+  autoload :OrderCreated, 'traderspost/models/order_created'
+  autoload :OrderEstimate, 'traderspost/models/order_estimate'
+  autoload :OrderInstruction, 'traderspost/models/order_instruction'
+  autoload :OrderList, 'traderspost/models/order_list'
+  autoload :OrderModified, 'traderspost/models/order_modified'
+  autoload :OrderModifyPreview, 'traderspost/models/order_modify_preview'
+  autoload :OrderPlan, 'traderspost/models/order_plan'
+  autoload :OrderSide, 'traderspost/models/order_side'
+  autoload :OrderStatus, 'traderspost/models/order_status'
+  autoload :OrderStatusFilter, 'traderspost/models/order_status_filter'
+  autoload :OrderType, 'traderspost/models/order_type'
+  autoload :OrderTypeSetting, 'traderspost/models/order_type_setting'
+  autoload :OrdersCancel, 'traderspost/models/orders_cancel'
+  autoload :OrdersCancelPreview, 'traderspost/models/orders_cancel_preview'
+  autoload :Pagination, 'traderspost/models/pagination'
+  autoload :Position, 'traderspost/models/position'
+  autoload :PositionClose, 'traderspost/models/position_close'
+  autoload :PositionCloseFailure, 'traderspost/models/position_close_failure'
+  autoload :PositionClosePreview, 'traderspost/models/position_close_preview'
+  autoload :PositionClosed, 'traderspost/models/position_closed'
+  autoload :PositionList, 'traderspost/models/position_list'
+  autoload :PositionSide, 'traderspost/models/position_side'
+  autoload :PositionsClose, 'traderspost/models/positions_close'
+  autoload :PositionsClosePreview, 'traderspost/models/positions_close_preview'
+  autoload :Problem, 'traderspost/models/problem'
+  autoload :ProblemError, 'traderspost/models/problem_error'
+  autoload :ProfitLossValueType, 'traderspost/models/profit_loss_value_type'
+  autoload :QuantityCalculationMethod, 'traderspost/models/quantity_calculation_method'
+  autoload :QuantitySetting, 'traderspost/models/quantity_setting'
+  autoload :QuantityType, 'traderspost/models/quantity_type'
+  autoload :Quote, 'traderspost/models/quote'
+  autoload :QuoteCurrency, 'traderspost/models/quote_currency'
+  autoload :QuoteList, 'traderspost/models/quote_list'
+  autoload :QuoteStatus, 'traderspost/models/quote_status'
+  autoload :ResetConnectionAccountInput, 'traderspost/models/reset_connection_account_input'
+  autoload :Sentiment, 'traderspost/models/sentiment'
+  autoload :Signal, 'traderspost/models/signal'
+  autoload :SignalAction, 'traderspost/models/signal_action'
+  autoload :SignalBuild, 'traderspost/models/signal_build'
+  autoload :SignalDryRun, 'traderspost/models/signal_dry_run'
+  autoload :SignalError, 'traderspost/models/signal_error'
+  autoload :SignalExpected, 'traderspost/models/signal_expected'
+  autoload :SignalList, 'traderspost/models/signal_list'
+  autoload :SignalPayload, 'traderspost/models/signal_payload'
+  autoload :SignalPlan, 'traderspost/models/signal_plan'
+  autoload :SignalPreview, 'traderspost/models/signal_preview'
+  autoload :SignalSender, 'traderspost/models/signal_sender'
+  autoload :SignalSource, 'traderspost/models/signal_source'
+  autoload :SignalStatus, 'traderspost/models/signal_status'
+  autoload :SignalStatusFilter, 'traderspost/models/signal_status_filter'
+  autoload :SignalStopLoss, 'traderspost/models/signal_stop_loss'
+  autoload :SignalSubmission, 'traderspost/models/signal_submission'
+  autoload :SignalTakeProfit, 'traderspost/models/signal_take_profit'
+  autoload :SignalVerification, 'traderspost/models/signal_verification'
+  autoload :SignalVerificationStatus, 'traderspost/models/signal_verification_status'
+  autoload :SignalsSubmitOutcome, 'traderspost/models/signals_submit_outcome'
+  autoload :SignalsSubmitPreviewed, 'traderspost/models/signals_submit_previewed'
+  autoload :SignalsSubmitWritten, 'traderspost/models/signals_submit_written'
+  autoload :StopLossLegInput, 'traderspost/models/stop_loss_leg_input'
+  autoload :StopLossOrderType, 'traderspost/models/stop_loss_order_type'
+  autoload :StopLossSetting, 'traderspost/models/stop_loss_setting'
+  autoload :StrategiesAccessDeleteManyOutcome, 'traderspost/models/strategies_access_delete_many_outcome'
+  autoload :StrategiesAccessDeleteManyPreviewed, 'traderspost/models/strategies_access_delete_many_previewed'
+  autoload :StrategiesAccessDeleteManyWritten, 'traderspost/models/strategies_access_delete_many_written'
+  autoload :StrategiesAccessGrantOutcome, 'traderspost/models/strategies_access_grant_outcome'
+  autoload :StrategiesAccessGrantPreviewed, 'traderspost/models/strategies_access_grant_previewed'
+  autoload :StrategiesAccessGrantWritten, 'traderspost/models/strategies_access_grant_written'
+  autoload :StrategiesCreateOutcome, 'traderspost/models/strategies_create_outcome'
+  autoload :StrategiesCreatePreviewed, 'traderspost/models/strategies_create_previewed'
+  autoload :StrategiesCreateWritten, 'traderspost/models/strategies_create_written'
+  autoload :StrategiesDeleteManyOutcome, 'traderspost/models/strategies_delete_many_outcome'
+  autoload :StrategiesDeleteManyPreviewed, 'traderspost/models/strategies_delete_many_previewed'
+  autoload :StrategiesDeleteManyWritten, 'traderspost/models/strategies_delete_many_written'
+  autoload :StrategiesDeleteOutcome, 'traderspost/models/strategies_delete_outcome'
+  autoload :StrategiesDeletePreview, 'traderspost/models/strategies_delete_preview'
+  autoload :StrategiesDeletePreviewed, 'traderspost/models/strategies_delete_previewed'
+  autoload :StrategiesDeleteWritten, 'traderspost/models/strategies_delete_written'
+  autoload :StrategiesDisableManyOutcome, 'traderspost/models/strategies_disable_many_outcome'
+  autoload :StrategiesDisableManyPreviewed, 'traderspost/models/strategies_disable_many_previewed'
+  autoload :StrategiesDisableManyWritten, 'traderspost/models/strategies_disable_many_written'
+  autoload :StrategiesDisableOutcome, 'traderspost/models/strategies_disable_outcome'
+  autoload :StrategiesDisablePreviewed, 'traderspost/models/strategies_disable_previewed'
+  autoload :StrategiesDisableWritten, 'traderspost/models/strategies_disable_written'
+  autoload :StrategiesEnableManyOutcome, 'traderspost/models/strategies_enable_many_outcome'
+  autoload :StrategiesEnableManyPreviewed, 'traderspost/models/strategies_enable_many_previewed'
+  autoload :StrategiesEnableManyWritten, 'traderspost/models/strategies_enable_many_written'
+  autoload :StrategiesEnableOutcome, 'traderspost/models/strategies_enable_outcome'
+  autoload :StrategiesEnablePreviewed, 'traderspost/models/strategies_enable_previewed'
+  autoload :StrategiesEnableWritten, 'traderspost/models/strategies_enable_written'
+  autoload :StrategiesUpdateOutcome, 'traderspost/models/strategies_update_outcome'
+  autoload :StrategiesUpdatePreviewed, 'traderspost/models/strategies_update_previewed'
+  autoload :StrategiesUpdateWritten, 'traderspost/models/strategies_update_written'
+  autoload :StrategiesWebhookRotateOutcome, 'traderspost/models/strategies_webhook_rotate_outcome'
+  autoload :StrategiesWebhookRotatePreviewed, 'traderspost/models/strategies_webhook_rotate_previewed'
+  autoload :StrategiesWebhookRotateWritten, 'traderspost/models/strategies_webhook_rotate_written'
+  autoload :Strategy, 'traderspost/models/strategy'
+  autoload :StrategyAccess, 'traderspost/models/strategy_access'
+  autoload :StrategyAccessGrantPreview, 'traderspost/models/strategy_access_grant_preview'
+  autoload :StrategyAccessGranted, 'traderspost/models/strategy_access_granted'
+  autoload :StrategyAccessList, 'traderspost/models/strategy_access_list'
+  autoload :StrategyAccessRevokePreview, 'traderspost/models/strategy_access_revoke_preview'
+  autoload :StrategyAccessRevoked, 'traderspost/models/strategy_access_revoked'
+  autoload :StrategyCreatePreview, 'traderspost/models/strategy_create_preview'
+  autoload :StrategyDeletePreview, 'traderspost/models/strategy_delete_preview'
+  autoload :StrategyList, 'traderspost/models/strategy_list'
+  autoload :StrategyStyle, 'traderspost/models/strategy_style'
+  autoload :StrategyToDelete, 'traderspost/models/strategy_to_delete'
+  autoload :StrategyToggleChange, 'traderspost/models/strategy_toggle_change'
+  autoload :StrategyTogglePreview, 'traderspost/models/strategy_toggle_preview'
+  autoload :StrategyUpdate, 'traderspost/models/strategy_update'
+  autoload :StrategyUpdatePreview, 'traderspost/models/strategy_update_preview'
+  autoload :StrategyVisibility, 'traderspost/models/strategy_visibility'
+  autoload :StreamChannel, 'traderspost/models/stream_channel'
+  autoload :StreamingAccount, 'traderspost/models/streaming_account'
+  autoload :StreamingAccountSelection, 'traderspost/models/streaming_account_selection'
+  autoload :StreamingEndpoint, 'traderspost/models/streaming_endpoint'
+  autoload :StreamingEndpoints, 'traderspost/models/streaming_endpoints'
+  autoload :StreamingLimits, 'traderspost/models/streaming_limits'
+  autoload :StreamingSession, 'traderspost/models/streaming_session'
+  autoload :SubmitSignalInput, 'traderspost/models/submit_signal_input'
+  autoload :Subscription, 'traderspost/models/subscription'
+  autoload :SubscriptionCreatePreview, 'traderspost/models/subscription_create_preview'
+  autoload :SubscriptionDeletePreview, 'traderspost/models/subscription_delete_preview'
+  autoload :SubscriptionDraft, 'traderspost/models/subscription_draft'
+  autoload :SubscriptionList, 'traderspost/models/subscription_list'
+  autoload :SubscriptionToDelete, 'traderspost/models/subscription_to_delete'
+  autoload :SubscriptionToggleChange, 'traderspost/models/subscription_toggle_change'
+  autoload :SubscriptionTogglePreview, 'traderspost/models/subscription_toggle_preview'
+  autoload :SubscriptionUpdatePreview, 'traderspost/models/subscription_update_preview'
+  autoload :SubscriptionsCreateOutcome, 'traderspost/models/subscriptions_create_outcome'
+  autoload :SubscriptionsCreatePreviewed, 'traderspost/models/subscriptions_create_previewed'
+  autoload :SubscriptionsCreateWritten, 'traderspost/models/subscriptions_create_written'
+  autoload :SubscriptionsDeleteManyOutcome, 'traderspost/models/subscriptions_delete_many_outcome'
+  autoload :SubscriptionsDeleteManyPreviewed, 'traderspost/models/subscriptions_delete_many_previewed'
+  autoload :SubscriptionsDeleteManyWritten, 'traderspost/models/subscriptions_delete_many_written'
+  autoload :SubscriptionsDeleteOutcome, 'traderspost/models/subscriptions_delete_outcome'
+  autoload :SubscriptionsDeletePreview, 'traderspost/models/subscriptions_delete_preview'
+  autoload :SubscriptionsDeletePreviewed, 'traderspost/models/subscriptions_delete_previewed'
+  autoload :SubscriptionsDeleteWritten, 'traderspost/models/subscriptions_delete_written'
+  autoload :SubscriptionsDisableManyOutcome, 'traderspost/models/subscriptions_disable_many_outcome'
+  autoload :SubscriptionsDisableManyPreviewed, 'traderspost/models/subscriptions_disable_many_previewed'
+  autoload :SubscriptionsDisableManyWritten, 'traderspost/models/subscriptions_disable_many_written'
+  autoload :SubscriptionsDisableOutcome, 'traderspost/models/subscriptions_disable_outcome'
+  autoload :SubscriptionsDisablePreviewed, 'traderspost/models/subscriptions_disable_previewed'
+  autoload :SubscriptionsDisableWritten, 'traderspost/models/subscriptions_disable_written'
+  autoload :SubscriptionsEnableManyOutcome, 'traderspost/models/subscriptions_enable_many_outcome'
+  autoload :SubscriptionsEnableManyPreviewed, 'traderspost/models/subscriptions_enable_many_previewed'
+  autoload :SubscriptionsEnableManyWritten, 'traderspost/models/subscriptions_enable_many_written'
+  autoload :SubscriptionsEnableOutcome, 'traderspost/models/subscriptions_enable_outcome'
+  autoload :SubscriptionsEnablePreviewed, 'traderspost/models/subscriptions_enable_previewed'
+  autoload :SubscriptionsEnableWritten, 'traderspost/models/subscriptions_enable_written'
+  autoload :SubscriptionsUpdateOutcome, 'traderspost/models/subscriptions_update_outcome'
+  autoload :SubscriptionsUpdatePreviewed, 'traderspost/models/subscriptions_update_previewed'
+  autoload :SubscriptionsUpdateWritten, 'traderspost/models/subscriptions_update_written'
+  autoload :TakeProfitLegInput, 'traderspost/models/take_profit_leg_input'
+  autoload :TakeProfitSetting, 'traderspost/models/take_profit_setting'
+  autoload :Ticker, 'traderspost/models/ticker'
+  autoload :TickerAssetClass, 'traderspost/models/ticker_asset_class'
+  autoload :TickerContract, 'traderspost/models/ticker_contract'
+  autoload :TickerList, 'traderspost/models/ticker_list'
+  autoload :TickerRollover, 'traderspost/models/ticker_rollover'
+  autoload :TickerRolloverCheck, 'traderspost/models/ticker_rollover_check'
+  autoload :TickerRolloverLog, 'traderspost/models/ticker_rollover_log'
+  autoload :TickerStatus, 'traderspost/models/ticker_status'
+  autoload :TimeInForce, 'traderspost/models/time_in_force'
+  autoload :TimeInForceInput, 'traderspost/models/time_in_force_input'
+  autoload :ToggleManyResult, 'traderspost/models/toggle_many_result'
+  autoload :ToggleResult, 'traderspost/models/toggle_result'
+  autoload :TokenScope, 'traderspost/models/token_scope'
+  autoload :Trade, 'traderspost/models/trade'
+  autoload :TradeActionPreview, 'traderspost/models/trade_action_preview'
+  autoload :TradeConfiguration, 'traderspost/models/trade_configuration'
+  autoload :TradeList, 'traderspost/models/trade_list'
+  autoload :TradeOrder, 'traderspost/models/trade_order'
+  autoload :TradeStatus, 'traderspost/models/trade_status'
+  autoload :TradeUpdatePreview, 'traderspost/models/trade_update_preview'
+  autoload :TradesApproveOutcome, 'traderspost/models/trades_approve_outcome'
+  autoload :TradesApprovePreviewed, 'traderspost/models/trades_approve_previewed'
+  autoload :TradesApproveWritten, 'traderspost/models/trades_approve_written'
+  autoload :TradesMarkReadOutcome, 'traderspost/models/trades_mark_read_outcome'
+  autoload :TradesMarkReadPreviewed, 'traderspost/models/trades_mark_read_previewed'
+  autoload :TradesMarkReadWritten, 'traderspost/models/trades_mark_read_written'
+  autoload :TradesRejectOutcome, 'traderspost/models/trades_reject_outcome'
+  autoload :TradesRejectPreviewed, 'traderspost/models/trades_reject_previewed'
+  autoload :TradesRejectWritten, 'traderspost/models/trades_reject_written'
+  autoload :TradesRetryOutcome, 'traderspost/models/trades_retry_outcome'
+  autoload :TradesRetryPreviewed, 'traderspost/models/trades_retry_previewed'
+  autoload :TradesRetryWritten, 'traderspost/models/trades_retry_written'
+  autoload :TradesUnqueueOutcome, 'traderspost/models/trades_unqueue_outcome'
+  autoload :TradesUnqueuePreviewed, 'traderspost/models/trades_unqueue_previewed'
+  autoload :TradesUnqueueWritten, 'traderspost/models/trades_unqueue_written'
+  autoload :TradesUpdateOutcome, 'traderspost/models/trades_update_outcome'
+  autoload :TradesUpdatePreviewed, 'traderspost/models/trades_update_previewed'
+  autoload :TradesUpdateWritten, 'traderspost/models/trades_update_written'
+  autoload :TradingMode, 'traderspost/models/trading_mode'
+  autoload :TradingWindow, 'traderspost/models/trading_window'
+  autoload :TradingWindowInput, 'traderspost/models/trading_window_input'
+  autoload :UpdateStrategyInput, 'traderspost/models/update_strategy_input'
+  autoload :UpdateSubscriptionInput, 'traderspost/models/update_subscription_input'
+  autoload :UpdateTradeInput, 'traderspost/models/update_trade_input'
+  autoload :Webhook, 'traderspost/models/webhook'
+  autoload :WebhookRotationPreview, 'traderspost/models/webhook_rotation_preview'
+  autoload :WebhookUrl, 'traderspost/models/webhook_url'
+  autoload :WriteStatus, 'traderspost/models/write_status'
+  autoload :AccountApi, 'traderspost/api/account_api'
+  autoload :BrokersApi, 'traderspost/api/brokers_api'
+  autoload :ConnectionAccountsApi, 'traderspost/api/connection_accounts_api'
+  autoload :ConnectionsApi, 'traderspost/api/connections_api'
+  autoload :OptionsApi, 'traderspost/api/options_api'
+  autoload :OrdersApi, 'traderspost/api/orders_api'
+  autoload :PositionsApi, 'traderspost/api/positions_api'
+  autoload :QuotesApi, 'traderspost/api/quotes_api'
+  autoload :SignalsApi, 'traderspost/api/signals_api'
+  autoload :StrategiesApi, 'traderspost/api/strategies_api'
+  autoload :StreamingApi, 'traderspost/api/streaming_api'
+  autoload :SubscriptionsApi, 'traderspost/api/subscriptions_api'
+  autoload :TickersApi, 'traderspost/api/tickers_api'
+  autoload :TradesApi, 'traderspost/api/trades_api'
+end
 
 # APIs
-require 'traderspost/api/account_api'
-require 'traderspost/api/brokers_api'
-require 'traderspost/api/connection_accounts_api'
-require 'traderspost/api/connections_api'
-require 'traderspost/api/options_api'
-require 'traderspost/api/orders_api'
-require 'traderspost/api/positions_api'
-require 'traderspost/api/quotes_api'
-require 'traderspost/api/signals_api'
-require 'traderspost/api/strategies_api'
-require 'traderspost/api/streaming_api'
-require 'traderspost/api/subscriptions_api'
-require 'traderspost/api/tickers_api'
-require 'traderspost/api/trades_api'
 
 module TradersPost
   class << self
@@ -568,7 +570,7 @@ module TradersPost
       # Deletes the connection account, and with it the connection record behind it. Send `mode` (paper or live) as a query parameter only for an id of a legacy connection that has both. An account with an entry lock cannot be deleted. This cannot be undone. Deleting one mode of an account whose connection record still holds both modes (a legacy record) deletes the whole record, so the account of the other mode goes too, so it needs the trading write scope of every mode the record holds. It needs `write:config` and the trading write scope (`write:trading:paper`, `write:trading:live`) of each side it would stop, as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection account.
       # @param mode [String] Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out. One of: `paper`, `live`.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteResult]
       def delete(id, mode: nil, idempotency_key: nil, request_options: nil)
@@ -588,7 +590,7 @@ module TradersPost
       # Delete several connection accounts
       # Deletes up to 100 connection accounts, named by `accounts`, each `{ id, mode? }`: `mode` (paper or live) is needed only for an id of a legacy connection that holds both (422 `mode_required`, listing every account that lacks it), and a mode the connection cannot trade in is 422 `invalid_mode`. The accounts that are not on the account are listed in `not_found`; if any has an entry lock, none is deleted; when none is on the account the call is a 404. The answer lists the ids deleted in `succeeded` and the ids that are not on the account in `not_found`. Deleting one mode of an account whose connection record still holds both modes (a legacy record) deletes the whole record, so the account of the other mode goes too, so it needs the trading write scope of every mode the record holds. It needs `write:config` and the trading write scope (`write:trading:paper`, `write:trading:live`) of each side it would stop, as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [ConnectionAccountsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteManyResult]
       def delete_many(body, idempotency_key: nil, request_options: nil)
@@ -607,7 +609,7 @@ module TradersPost
       # Disable a connection account
       # Turns the account off for its mode. Send `mode` (paper or live) only for an id of a legacy connection that has both. Needs `write:config` and the trading write scope of its mode (`write:trading:paper` or `write:trading:live`), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection account.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [ConnectionAccountModeInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ConnectionAccountToggleResult]
@@ -628,7 +630,7 @@ module TradersPost
       # Disable several connection accounts
       # Turns off up to 100 connection accounts, named by `accounts`, each `{ id, mode? }`: `mode` (paper or live) is needed only for an id of a legacy connection that holds both (422 `mode_required`, listing every account that lacks it), and a mode the connection cannot trade in is 422 `invalid_mode`. The accounts that are not on the account are listed in `not_found` and the others are changed; when none is on the account the call is a 404. Each account is named by its `id` and `mode` in the result. Needs `write:config` and the trading write scope of each mode the accounts are in (`write:trading:paper`, `write:trading:live`), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [ConnectionAccountsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ConnectionAccountToggleManyResult]
       def disable_many(body, idempotency_key: nil, request_options: nil)
@@ -647,7 +649,7 @@ module TradersPost
       # Enable a connection account
       # Turns the account on for its mode. Send `mode` (paper or live) only for an id of a legacy connection that has both; otherwise it is the one the connection trades in. Needs the write scope of that mode, and the account's plan must allow another enabled broker account.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection account.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [ConnectionAccountModeInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ConnectionAccountToggleResult]
@@ -668,7 +670,7 @@ module TradersPost
       # Enable several connection accounts
       # Turns on up to 100 connection accounts, named by `accounts`, each `{ id, mode? }`: `mode` (paper or live) is needed only for an id of a legacy connection that holds both (422 `mode_required`, listing every account that lacks it), and a mode the connection cannot trade in is 422 `invalid_mode`. Needs the write scope of each mode they switch on. The accounts that are not on the account are listed in `not_found` and the others are changed; when none is on the account the call is a 404. Each account is named by its `id` and `mode` in the result.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [ConnectionAccountsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ConnectionAccountToggleManyResult]
       def enable_many(body, idempotency_key: nil, request_options: nil)
@@ -743,7 +745,7 @@ module TradersPost
       # Lock the entries of a connection account
       # Sets an entry lock on one connection account until the time the lock ends. The id is the id of the account as `GET /v1/connection-accounts` shows it: the id of a connection record locks the whole connection, the id of one account of a connection that holds several locks only that account and leaves its siblings open (the answer says so). No mode is needed. It needs the `write:config` scope and the trading write scope of every side (`write:trading:paper`, `write:trading:live`) the locked connection accounts trade in, because a lock holds back the entries of that side. A lock is never shortened or removed early: what is already locked at least as long is `unchanged`, and an id that is not on the account (or belongs to another one) is listed in `not_found` while the others are locked; only when none exists is the call a 404. The scopes are those of the ids that exist. Choose when it ends with `duration` (15, 30 or 60 minutes from now, or `session`) or with `until` (an RFC 3339 time, at most 30 days ahead), not both. With `dry_run=true` it shows what would be locked and locks nothing. To stop trading for the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`, not `DELETE /v1/connection-accounts/{id}/orders`, which also cancels the stop loss and take profit orders that protect open positions. Disabling instead stops exits too.  Needs, by what the call acts on, one of: `write:config` and `write:trading:paper`; `write:config` and `write:trading:live`; `write:config` and `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection account.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [LockConnectionInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [LockResult]
@@ -764,7 +766,7 @@ module TradersPost
       # Lock the entries of several connection accounts
       # Sets an entry lock on up to 100 connection accounts until the time the lock ends. An id of a connection record locks the whole connection, the id of one account of a connection that holds several locks only that account. It needs the `write:config` scope and the trading write scope of every side (`write:trading:paper`, `write:trading:live`) the locked connection accounts trade in, because a lock holds back the entries of that side. A lock is never shortened or removed early: what is already locked at least as long is `unchanged`, and an id that is not on the account (or belongs to another one) is listed in `not_found` while the others are locked; only when none exists is the call a 404. The scopes are those of the ids that exist. Choose when it ends with `duration` (15, 30 or 60 minutes from now, or `session`) or with `until` (an RFC 3339 time, at most 30 days ahead), not both. With `dry_run=true` it shows what would be locked and locks nothing. To stop trading for the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`, not `DELETE /v1/connection-accounts/{id}/orders`, which also cancels the stop loss and take profit orders that protect open positions. Disabling instead stops exits too.  Needs, by what the call acts on, one of: `write:config` and `write:trading:paper`; `write:config` and `write:trading:live`; `write:config` and `write:trading:paper` and `write:trading:live`.
       # @param body [LockConnectionsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [LockResult]
       def lock_many(body, idempotency_key: nil, request_options: nil)
@@ -784,7 +786,7 @@ module TradersPost
       # Resets the balance of a TradersPost paper account to `reset_amount`, and with `reset_positions` and `reset_orders` also deletes its open positions and its order history. **It cannot be undone.** Only a TradersPost paper account can be reset: the account of any other broker is a 422 `not_traderspost_paper`. With `dry_run=true` it shows what would be reset, with the amount the account is worth now as `suggested_reset_amount`, and changes nothing. It needs the `write:config` scope, because it changes a paper account and never reaches a broker.  Needs the `write:config` scope.
       # @param id [String] The id of the connection account.
       # @param body [ResetConnectionAccountInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ConnectionReset]
       def reset(id, body, idempotency_key: nil, request_options: nil)
@@ -825,7 +827,7 @@ module TradersPost
       # Create a connection
       # Connects a broker. The TradersPost paper broker is created at once (201, `status` `created`, the new connection), as long as the plan allows another paper broker (402 `plan_upgrade_required`). Every other broker needs the person to sign in at the broker, so nothing is created: the answer is 202 with `status` `authorization_required` and, in `authorization`, where to send the person: `authorization_url` (the one URL to open on the TradersPost app), the ordered `steps` (`code`, `title`, `url`), the `flow` (`oauth`, `credentials` or `choose_in_browser`), the `broker`, the `mode`, and `connections_url`, the path to list to see the connection appear once the person finishes. The plan limit of those is enforced when a connection is enabled. With `dry_run=true` it shows which of the two would happen and creates nothing. A paper broker created twice is two connections: send an Idempotency-Key when you may retry. A retry with it gets the first answer back, a refusal (a 4xx answer) does not use the key up, and any other failure keeps it, so the same key is refused with 409: list the connections first, and only if it was not created send it again with a new key.  Needs the `write:config` scope.
       # @param body [CreateConnectionInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ConnectionCreation]
       def create(body, idempotency_key: nil, request_options: nil)
@@ -844,7 +846,7 @@ module TradersPost
       # Delete a broker connection
       # Deletes the connection and the broker accounts nested in it. A connection with an entry lock cannot be deleted. This cannot be undone. It needs `write:config` and the trading write scope of each side the connection trades in (`write:trading:paper`, `write:trading:live`), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteResult]
       def delete(id, idempotency_key: nil, request_options: nil)
@@ -863,7 +865,7 @@ module TradersPost
       # Delete several broker connections
       # Deletes up to 100 connections and the broker accounts nested in them. If any has an entry lock, none is deleted. Ids that are not on the account are reported in `not_found` and the others are deleted; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the connections trade in (`write:trading:paper`, `write:trading:live`), as the MCP server does, and a dry run needs the same. The scopes are those of the ids that exist. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteManyResult]
       def delete_many(body, idempotency_key: nil, request_options: nil)
@@ -882,7 +884,7 @@ module TradersPost
       # Disable a broker connection
       # Turns the connection off. Needs `write:config` and the trading write scope of each side the connection trades in (`write:trading:paper`, `write:trading:live`), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleResult]
       def disable(id, idempotency_key: nil, request_options: nil)
@@ -901,7 +903,7 @@ module TradersPost
       # Disable several broker connections
       # Turns off up to 100 connections. Ids that are already off are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the connections trade in (`write:trading:paper`, `write:trading:live`), as the MCP server does, and a dry run needs the same. The scopes are those of the ids that exist. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleManyResult]
       def disable_many(body, idempotency_key: nil, request_options: nil)
@@ -920,7 +922,7 @@ module TradersPost
       # Enable a broker connection
       # Turns the connection on. Needs the write scope of each trading mode it switches on, and the account's plan must allow another enabled broker.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleResult]
       def enable(id, idempotency_key: nil, request_options: nil)
@@ -939,7 +941,7 @@ module TradersPost
       # Enable several broker connections
       # Turns on up to 100 connections. Needs the write scope of each trading mode they switch on. Ids that are already on are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleManyResult]
       def enable_many(body, idempotency_key: nil, request_options: nil)
@@ -1001,7 +1003,7 @@ module TradersPost
       # Lock the entries of a connection
       # Sets an entry lock on one connection, which locks every broker account it holds until the time the lock ends: no new entry order is placed through it, and exits still go out. It needs the `write:config` scope and the trading write scope of every side (`write:trading:paper`, `write:trading:live`) the locked connection trade in, because a lock holds back the entries of that side. A lock is never shortened or removed early: what is already locked at least as long is `unchanged`, and an id that is not on the account (or belongs to another one) is listed in `not_found` while the others are locked; only when none exists is the call a 404. The scopes are those of the ids that exist. Choose when it ends with `duration` (15, 30 or 60 minutes from now, or `session`) or with `until` (an RFC 3339 time, at most 30 days ahead), not both. With `dry_run=true` it shows what would be locked and locks nothing. To stop trading for the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`, not `DELETE /v1/connection-accounts/{id}/orders`, which also cancels the stop loss and take profit orders that protect open positions. Disabling instead stops exits too.  Needs, by what the call acts on, one of: `write:config` and `write:trading:paper`; `write:config` and `write:trading:live`; `write:config` and `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the connection.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [LockConnectionInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [LockResult]
@@ -1022,7 +1024,7 @@ module TradersPost
       # Lock the entries of several connections
       # Sets an entry lock on up to 100 connections, each of which locks every broker account it holds until the time the lock ends. It needs the `write:config` scope and the trading write scope of every side (`write:trading:paper`, `write:trading:live`) the locked connections trade in, because a lock holds back the entries of that side. A lock is never shortened or removed early: what is already locked at least as long is `unchanged`, and an id that is not on the account (or belongs to another one) is listed in `not_found` while the others are locked; only when none exists is the call a 404. The scopes are those of the ids that exist. Choose when it ends with `duration` (15, 30 or 60 minutes from now, or `session`) or with `until` (an RFC 3339 time, at most 30 days ahead), not both. With `dry_run=true` it shows what would be locked and locks nothing. To stop trading for the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`, not `DELETE /v1/connection-accounts/{id}/orders`, which also cancels the stop loss and take profit orders that protect open positions. Disabling instead stops exits too.  Needs, by what the call acts on, one of: `write:config` and `write:trading:paper`; `write:config` and `write:trading:live`; `write:config` and `write:trading:paper` and `write:trading:live`.
       # @param body [LockConnectionsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [LockResult]
       def lock_many(body, idempotency_key: nil, request_options: nil)
@@ -1090,7 +1092,7 @@ module TradersPost
       # @param id [String] The id of the connection account.
       # @param order_id [String] The id of the order.
       # @param mode [String] Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out. One of: `paper`, `live`.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [OrderCancel]
       def cancel(id, order_id, mode: nil, idempotency_key: nil, request_options: nil)
@@ -1114,7 +1116,7 @@ module TradersPost
       # @param mode [String] Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out. One of: `paper`, `live`.
       # @param symbols [String, Array<String>] Only the open orders in these symbols: a comma separated list of at most 50 (one string, `symbols=AAPL,MSFT`: a repeated or array parameter is not read), each in any form a signal ticker accepts (AAPL, BRK.B, an OCC option such as \"SPY 261120C185\" with the space written as %20 or +, a crypto pair as BTCUSD, BTC-USD or BTC/USD, a futures contract such as MNQU2025). A symbol that cannot be read, or more than 50, is a 422 on `symbols`. Left out, all of them.
       # @param asset_classes [String, Array<String>] Only the open orders of these asset classes: a comma separated list of us_equity, option, index_options, futures, crypto, crypto_futures, forex, matched exactly. Given with `symbols`, both apply: `AAPL` with `crypto` matches nothing, as AAPL is a stock. An unknown class is a 422 on `asset_classes`. Left out, all of them.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [OrdersCancel]
       def cancel_all(id, mode: nil, symbols: nil, asset_classes: nil, idempotency_key: nil, request_options: nil)
@@ -1137,7 +1139,7 @@ module TradersPost
       # Sends one new order to the broker of the connection account, paper or live, and only to it: the order is never copied onto another account. It takes the same checks as the manual order ticket (an active TradersPost account, no new entry while the account is entry-locked, the ticker quantity limits, and only what the broker supports; see `GET /v1/brokers/{id}/capabilities`) and plans again from the broker's current state, so preview it first with `dry_run=true`. It needs the write scope of the side the order goes to: `write:trading:paper` for a paper account and `write:trading:live` for a live one. The `result` of the answer is `{ order, warnings }`: `order` is the order as the broker returned it, the same object as `GET .../orders/{order_id}`, and `warnings` the warnings the planner produced (a reduced quantity, a side swap, a delayed quote), the same words as in the dry run plan, empty when there are none. A broker that rejects the order is a 422 `order_rejected` with its reasons, never a 2xx. An order the broker accepted is always a 201, never an error. The order is not read back: `order` is the order as it was sent, with the id the broker gave it, `status` is `submitted` and its fill fields are empty until you read it; do not send it again. With `dry_run=true` it sends nothing and reserves no key: it answers 200 with the plan as the `preview`, what the order would do with every check of the real one (the order as the broker would receive it with its exit legs, the estimated price, quantity and amount, the `warnings` and `blocked_by`, the reasons it cannot be sent; a blocked order is still a 200). The preview reads the broker (positions and the quote), so it counts against the broker read rate limit, and it needs the same write scope as the real call. **It is never retried.** The Idempotency-Key is optional, and a call with a key that fails after it may have reached the broker keeps its key: the same key is then refused with 409 and the answer says so. A refusal that sent nothing (`order_refused` before the order was sent, a missing scope, an account that is not there) releases the key, and the same key runs again. Read the orders and positions first, and only if the order was not placed send it again with a new key. TradersPost names the order itself: with a key the `client_order_id` is derived from it, so a broker that refuses a repeated client order id is a second wall behind the key (Tradier, Schwab and Moomoo refuse none).  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
       # @param id [String] The id of the connection account.
       # @param body [CreateOrderInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [OrderCreated]
       def create(id, body, idempotency_key: nil, request_options: nil)
@@ -1206,7 +1208,7 @@ module TradersPost
       # Changes one open order of the connection account at its broker, by the id the broker gave it. Send only the fields to change (`quantity`, `limit_price`, `stop_price`, `trail_amount`, `trail_percent` and `time_in_force`); an omitted field stays as it is. A field the broker does not support is a 422 `unsupported_modify_field` (see `supported_modify_fields` of `GET /v1/brokers/{id}/capabilities`), and so is a field that does not belong on the order type: a limit price only on a limit order, a stop price only on a stop order, a trail only on a trailing stop. An order that is closed, a draft or not modifiable, or at a broker or account that cannot modify any order (an empty `supported_modify_fields`, as TradersPost Paper), is a 409 `order_not_modifiable` (its `detail` says which), a field the broker cannot change is a 422 `unsupported_modify_field`, and an id that is not an open order is a 404 `order_not_found`. It needs the write scope of the side the account trades in: `write:trading:paper` or `write:trading:live`. The `result` is `{ previous_order_id, order_id, has_new_order_id, order, warnings }`: a broker that answers a modify with a new order id (`modify_returns_new_order_id` of its capabilities) makes `order_id` differ from `previous_order_id`, and later reads and cancels use the new one; a broker that keeps the id answers the order as it was sent, not the values from before the change. With `dry_run=true` it sends nothing: it answers 200 with the order as it would be sent as the `preview`, and reads the broker, so it counts against the broker read rate limit. **It is never retried.** The Idempotency-Key is optional, and a call with a key that fails after it may have reached the broker keeps its key: the same key is then refused with 409 and the answer says so. A refusal that sent nothing (`order_not_modifiable`, `unsupported_modify_field`, `order_refused`, `order_not_found`) releases the key, and the same key runs again. Read the order first, and only if it was not changed send the change again with a new key.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
       # @param id [String] The id of the connection account.
       # @param order_id [String] The id of the order.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
       # @param body [ModifyOrderInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [OrderModified]
@@ -1241,7 +1243,7 @@ module TradersPost
       # @param symbol [String] The symbol of the position, in any form a signal ticker accepts.
       # @param mode [String] Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out. One of: `paper`, `live`.
       # @param asset_class [String] Only needed when the symbol alone is ambiguous: which kind of product the symbol is. us_equity (US stocks and ETFs), option (stock options), index_options (index options such as SPX), futures, crypto, crypto_futures or forex. Left out, it is read from the format of the symbol. One of: `us_equity`, `futures`, `option`, `index_options`, `crypto`, `crypto_futures`, `forex`.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [PositionClose]
       def close(id, symbol, mode: nil, asset_class: nil, idempotency_key: nil, request_options: nil)
@@ -1266,7 +1268,7 @@ module TradersPost
       # @param mode [String] Which side of the connection account to use: `paper` or `live`. Only needed for a legacy connection that has both a paper and a live account, where it is never defaulted. Otherwise leave it out. One of: `paper`, `live`.
       # @param symbols [String, Array<String>] Only the open positions in these symbols: a comma separated list of at most 50 (one string, `symbols=AAPL,MSFT`: a repeated or array parameter is not read), each in any form a signal ticker accepts (AAPL, BRK.B, an OCC option such as \"SPY 261120C185\" with the space written as %20 or +, a crypto pair as BTCUSD, BTC-USD or BTC/USD, a futures contract such as MNQU2025). A symbol that cannot be read, or more than 50, is a 422 on `symbols`. Left out, all of them.
       # @param asset_classes [String, Array<String>] Only the open positions of these asset classes: a comma separated list of us_equity, option, index_options, futures, crypto, crypto_futures, forex, matched exactly. Given with `symbols`, both apply: `AAPL` with `crypto` matches nothing, as AAPL is a stock. An unknown class is a 422 on `asset_classes`. Left out, all of them.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A failure that may have reached the broker keeps the key, and the same key is then refused with 409: read the state, and only then send the change again with a new key. A refusal that sent nothing (a check of TradersPost, a missing order or position) releases the key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [PositionsClose]
       def close_all(id, mode: nil, symbols: nil, asset_classes: nil, idempotency_key: nil, request_options: nil)
@@ -1443,7 +1445,7 @@ module TradersPost
       # Submit a signal
       # Sends a signal to a strategy of the account, the same as an alert to its webhook. It goes to every enabled subscription of the strategy, paper and live, so the token needs the trading write scope of every side the strategy reaches: `write:trading:live` for a strategy with live subscriptions and `write:trading:paper` for one with paper subscriptions, and `write:trading:paper` at least when it has none. It needs no `write:config`. The signal is logged with the address of the client that sent it (`ip`). The trades it makes come later: read them with `GET /v1/trades` and match `signal_id`. A payload with mistakes is refused with 422 `invalid_payload`, whose `errors` are exactly the `errors` of the dry run (a `code`, a `title` and a `description` for each). A valid payload is always accepted and recorded with 201, even when it makes no trade (no subscription takes the ticker, or the subscriptions are disabled or paused): the `result` has the `signal` and no trades, and the dry run says why in `no_trade_reason`. `verification` is never confirmed here, only a broker confirms. With `dry_run=true` it sends nothing, reserves no key and answers 200 with, as the `preview`, whether TradersPost would accept the payload: `valid`, the `errors` (a code, a title and a description for each mistake), the `payload` as TradersPost reads it and, for a valid payload sent to a strategy, the `plan`: what would be sent, to which sides, and what the signal would do on each subscription of the strategy (the first 50): whether it would be sent by itself, what it does differently than asked (`messages`) or why it gets no trade. No order is planned, and positions and orders at the broker are not read, so a trade the real call rejects because of what the account holds (`position_already_open`) shows no reason in the preview. All of it is the `preview` of the answer. A payload with mistakes is still a 200 with `plan` null. `strategy_id` may be left out of a dry run only, to validate a payload alone (no `plan`); a field that does not fit the schema is a 422 as for the real call. It needs the same scopes as the real call. A broker without quotes needs a price in the signal to be planned (`price_required`).  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [SubmitSignalInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [SignalSubmission]
       def submit(body, idempotency_key: nil, request_options: nil)
@@ -1472,7 +1474,7 @@ module TradersPost
       # Create a strategy
       # Creates a strategy with its webhook. With `dry_run=true` it saves nothing and answers the strategy as it would be created (the same object the write answers, but its id, webhook and app_url are placeholders that do not exist: the real create makes new ones). Live trading is never implied: `allow_live_trading` is false unless you send true. It is only a setting and needs no live scope; connecting a live account to a subscription is what needs `write:trading:live`. Sending any of `allowed_sender`, `limit_to_ip_addresses`, `allow_any_ticker` or `tickers`, which decide which signals the webhook accepts, also needs the write:trading:paper scope, as changing them on an update does. There is no check against a duplicate: a create that runs twice makes two strategies. Send an Idempotency-Key when you may retry: a retry with it gets the first answer back, a refusal (a 4xx answer) does not use the key up, and any other failure keeps it, so the same key is refused with 409: list the strategies first, and only if it was not created send it again with a new key.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`.
       # @param body [CreateStrategyInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Strategy]
       def create(body, idempotency_key: nil, request_options: nil)
@@ -1491,7 +1493,7 @@ module TradersPost
       # Delete a strategy
       # Deletes the strategy and the subscriptions that go with it. This cannot be undone. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the strategy.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteResult]
       def delete(id, idempotency_key: nil, request_options: nil)
@@ -1511,7 +1513,7 @@ module TradersPost
       # Removes up to 100 grants of access to the strategy, named by the ids `GET /v1/strategies/{id}/access` returns. The subscriptions those accounts have turned on to the strategy are turned off and each account is told; a dry run counts them. Removing access is always allowed. Ids that are not a grant of this strategy are reported in `not_found` and the others are removed; when none is, the call is a 404.  Needs the `write:config` scope.
       # @param id [String] The id of the strategy.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [StrategyAccessRevoked]
       def delete_access_many(id, body, idempotency_key: nil, request_options: nil)
@@ -1531,7 +1533,7 @@ module TradersPost
       # Delete several strategies
       # Deletes up to 100 strategies and the subscriptions that go with them. Ids that are not on the account are reported in `not_found` and the others are deleted; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteManyResult]
       def delete_many(body, idempotency_key: nil, request_options: nil)
@@ -1550,7 +1552,7 @@ module TradersPost
       # Disable a strategy
       # Turns the strategy off. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the strategy.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleResult]
       def disable(id, idempotency_key: nil, request_options: nil)
@@ -1569,7 +1571,7 @@ module TradersPost
       # Disable several strategies
       # Turns up to 100 strategies off. Ids that are already in that state are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the subscriptions of the strategies trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleManyResult]
       def disable_many(body, idempotency_key: nil, request_options: nil)
@@ -1588,7 +1590,7 @@ module TradersPost
       # Enable a strategy
       # Turns the strategy on. Needs `write:config` and the trading write scope of each side its subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the strategy.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleResult]
       def enable(id, idempotency_key: nil, request_options: nil)
@@ -1607,7 +1609,7 @@ module TradersPost
       # Enable several strategies
       # Turns up to 100 strategies on. Ids that are already in that state are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the subscriptions of the strategies trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleManyResult]
       def enable_many(body, idempotency_key: nil, request_options: nil)
@@ -1645,7 +1647,7 @@ module TradersPost
       # Gives the accounts with these email addresses access to the strategy, as the app does: at most 25 addresses, each that has an account is given access and emailed, and the answer never says which do or already had access (a very long list of lookups is refused for a while with a 429). It needs Strategy Templates or Strategy Subscribing on the plan and a completed account setup to share with more people; a refusal says what is missing. Other accounts always run a shared strategy independently in their own accounts.  Needs the `write:config` scope.
       # @param id [String] The id of the strategy.
       # @param body [GrantStrategyAccessInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [StrategyAccessGranted]
       def grant_access(id, body, idempotency_key: nil, request_options: nil)
@@ -1742,7 +1744,7 @@ module TradersPost
       # Rotate a strategy webhook address
       # Gives the strategy a new webhook address and stops the old one working. The new address is in the answer, and it is also what `GET /v1/strategies/{id}/webhook` returns from now on. It is a secret: anyone who has it can send the strategy a signal without a credential, so rotating it needs what reading it needs: the `write:config` scope and the trading write scope of every side the strategy trades on, as `POST /v1/signals` does (`write:trading:paper` at least). With `dry_run=true` it rotates nothing and needs the same scopes.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the strategy.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [WebhookUrl]
       def rotate_webhook(id, idempotency_key: nil, request_options: nil)
@@ -1761,7 +1763,7 @@ module TradersPost
       # Update a strategy
       # Only the members sent change. To switch `quantity_calculation_method`, send the new method with its value and the previous method's member as `null` in the same call (`quantity: null` when leaving `fixed_quantity`). A strategy that has live subscriptions, or paper ones that submit by themselves, hands every change of its trade settings, tickers and flags down to them, so changing any member but `name`, `description`, `style`, `notifications_choice` and `emails_to_notify` also needs the write:trading:live scope for the live ones and write:trading:paper for those paper ones (as MCP does, and also with `dry_run=true`); a strategy without such subscriptions needs only write:config. Sending any of `allowed_sender`, `limit_to_ip_addresses`, `allow_any_ticker` or `tickers`, which decide which signals the webhook accepts, also needs what sending the strategy a signal needs (as `POST /v1/signals` and reading the webhook address do): `write:trading:live` for a strategy with live subscriptions, `write:trading:paper` for one with paper subscriptions that submit by themselves, and `write:trading:paper` at least when it has none. A strategy hands its settings down only while `defaults` is true, and only to your own subscriptions that follow it (`synced_with_strategy`, the default of a subscription made while `defaults` was true until its own settings are edited); each takes every setting the strategy has except what its broker cannot use. `synced_subscriptions` lists the ids of those whose settings the change alters, in the answer and in `preview`. With `dry_run=true` it changes nothing and answers the strategy as it would be after the change (the same object the write answers), `changed`, the members whose value would change, including ones that were not sent, and `synced_subscriptions`.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the strategy.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [UpdateStrategyInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [StrategyUpdate]
@@ -1830,7 +1832,7 @@ module TradersPost
       # Create a subscription
       # Connects a strategy to a broker account: one of your own, or one of another account that you may subscribe to (list those with `GET /v1/strategies?owned=false`: the owner made it subscribable, and it is public, unlisted (reached by its id) or shared with you). Any other strategy is `strategy_unavailable`. Another account's strategy needs a broker that allows subscribing to other accounts' strategies, and the subscription is still yours: its settings, the broker account it trades through and whether it is on are yours to change, and it is turned off if the owner removes your access or stops sharing the strategy. A live subscription also needs the write:trading:live scope, and a paper subscription that submits its own orders the write:trading:paper scope. Send `enabled` as false to create it disabled. With `dry_run=true` nothing is saved and the answer is not the subscription: it is `would_create`, with the strategy_id, connection_account_id, mode and enabled as read, the settings as sent in `fields`, and `dropped_exit_legs`; there is no id and no trade_configuration. When the broker cannot attach the strategy's exit orders to entry orders the subscription is created without them and `dropped_exit_legs` says which. There is no check against a duplicate: a create that runs twice makes two subscriptions, and each signal then trades twice. Send an Idempotency-Key when you may retry: a retry with it gets the first answer back, a refusal (a 4xx answer) does not use the key up, and any other failure keeps it, so the same key is refused with 409: list the subscriptions first, and only if it was not created send it again with a new key.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [CreateSubscriptionInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Subscription]
       def create(body, idempotency_key: nil, request_options: nil)
@@ -1849,7 +1851,7 @@ module TradersPost
       # Delete a subscription
       # Deletes the subscription. This cannot be undone. Needs `write:config` and the trading write scope of each side its subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the subscription.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteResult]
       def delete(id, idempotency_key: nil, request_options: nil)
@@ -1868,7 +1870,7 @@ module TradersPost
       # Delete several subscriptions
       # Deletes up to 100 subscriptions. This cannot be undone. Ids that are not on the account are reported in `not_found` and the others are deleted; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side its subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [DeleteManyResult]
       def delete_many(body, idempotency_key: nil, request_options: nil)
@@ -1887,7 +1889,7 @@ module TradersPost
       # Disable a subscription
       # Turns the subscription off. Needs `write:config` and the trading write scope of the side the subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the subscription.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleResult]
       def disable(id, idempotency_key: nil, request_options: nil)
@@ -1906,7 +1908,7 @@ module TradersPost
       # Disable several subscriptions
       # Turns up to 100 subscriptions off. Ids that are already in that state are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same. Disabling or deleting a strategy, subscription, connection or connection account also stops its exit signals, so open positions get no exits from it. To stop trading for now or for the day, lock the entries instead (`POST /v1/connections/lock` or `POST /v1/connection-accounts/lock`): a lock blocks new entries until a time and lets exits through. For the rest of the day send `duration` `session` (until 5pm Eastern), because a lock with no `duration` or `until` lasts only 15 minutes. A lock or a disable does not cancel orders already at the broker: list them with `GET /v1/connection-accounts/{id}/orders` and cancel each open entry order with `DELETE /v1/connection-accounts/{id}/orders/{order_id}`. Do not use `DELETE /v1/connection-accounts/{id}/orders` for this: it also cancels the stop loss and take profit orders that protect open positions.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleManyResult]
       def disable_many(body, idempotency_key: nil, request_options: nil)
@@ -1925,7 +1927,7 @@ module TradersPost
       # Enable a subscription
       # Turns the subscription on. Needs `write:config` and the trading write scope of the side the subscription trades in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the subscription.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleResult]
       def enable(id, idempotency_key: nil, request_options: nil)
@@ -1944,7 +1946,7 @@ module TradersPost
       # Enable several subscriptions
       # Turns up to 100 subscriptions on. Ids that are already in that state are reported in `unchanged`, and ids that are not on the account in `not_found`; when none is on the account the call is a 404. Needs `write:config` and the trading write scope of each side the subscriptions trade in (`write:trading:live` for live ones, `write:trading:paper` for paper ones that submit their own orders), as the MCP server does, and a dry run needs the same.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param body [IdsInput]
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [ToggleManyResult]
       def enable_many(body, idempotency_key: nil, request_options: nil)
@@ -2022,7 +2024,7 @@ module TradersPost
       # Update a subscription
       # Only the members sent change. To switch `quantity_calculation_method`, send the new method with its value and the previous method's member as `null` in the same call (`quantity: null` when leaving `fixed_quantity`). Changing how orders are placed on a subscription that submits its own orders, switching `auto_submit` on, and moving it to another connection or mode need the write scope of the mode involved: write:trading:live for live, write:trading:paper for paper. With `dry_run=true` it changes nothing and answers the subscription as it would be after the change (the same object the write answers) and `changed`, the members whose value would change, including ones that were not sent.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: nothing more; `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the subscription.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [UpdateSubscriptionInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Subscription]
@@ -2112,7 +2114,7 @@ module TradersPost
       # Approve a trade
       # Approves one manual trade, which sends its orders to the broker. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. This cannot be undone. A trade is approved once: of two approvals, or an approval and a rejection, sent at the same moment (by the API, the web app or an agent), only the first is applied and the other answers 409 `trade_action_not_allowed`, and so does a retry without a key (or with a new one) of an approval that was applied; a retry with the same key gets the first answer back. With `dry_run=true` it checks the trade can be approved and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
       # @param id [String] The id of the trade.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Trade]
       def approve(id, idempotency_key: nil, request_options: nil)
@@ -2194,7 +2196,7 @@ module TradersPost
       # Mark a trade as read
       # Marks one trade as read. This changes how the trade is shown and sends nothing to a broker, so it needs only the write:config scope. With `dry_run=true` it checks the trade can be marked and changes nothing.  Needs the `write:config` scope.
       # @param id [String] The id of the trade.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Trade]
       def mark_read(id, idempotency_key: nil, request_options: nil)
@@ -2213,7 +2215,7 @@ module TradersPost
       # Reject a trade
       # Rejects one manual trade, so its orders are never sent. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. A rejection never overrides an approval, or the other way round: of the two sent at the same moment only the first is applied, and the other answers 409 `trade_action_not_allowed`. With `dry_run=true` it checks the trade can be rejected and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
       # @param id [String] The id of the trade.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Trade]
       def reject(id, idempotency_key: nil, request_options: nil)
@@ -2232,7 +2234,7 @@ module TradersPost
       # Retry a trade
       # Retries one ignored, rejected or failed trade as a new manual trade and returns the new trade. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. Each call that is applied makes a new trade, so send an Idempotency-Key: a retry with the same key gets the first new trade back, while one without a key, or with a new key, makes another (each new trade still waits for its own approval). Of two retries of the same trade sent at the same moment, one makes the new trade and the other is `409` `trade_action_not_allowed`. With `dry_run=true` it checks the trade can be retried and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
       # @param id [String] The id of the trade.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that is refused (a 4xx answer) does not use the key up. Any other failure keeps it, and the same key is then refused with 409: read the state, and only then send the change again with a new key.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Trade]
       def retry(id, idempotency_key: nil, request_options: nil)
@@ -2251,7 +2253,7 @@ module TradersPost
       # Take a trade out of the queue
       # Takes a queued trade out of the queue and back to new, to be approved by hand. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one. A trade the queue sent for execution after this call read it is not taken back: the call answers 409 `trade_action_not_allowed`. With `dry_run=true` it checks the trade can be unqueued and changes nothing.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`.
       # @param id [String] The id of the trade.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Trade]
       def unqueue(id, idempotency_key: nil, request_options: nil)
@@ -2270,7 +2272,7 @@ module TradersPost
       # Update a trade
       # Changes how one new manual trade places its orders, before it is approved. Only the members sent change. Needs the write:trading:paper scope for a paper trade and write:trading:live for a live one, and the scope of the side it reaches when `connection_account_id` or `mode` moves it. A trade that is no longer new (approved, rejected or already sent), or whose orders were placed while the change was made, cannot be changed: 409 `trade_action_not_allowed`. A trade that is still being planned (it holds no plan yet, as right after a change of its settings) is a 422 `validation_failed` that says to read it again later. With `dry_run=true` it changes nothing and answers the trade as it would be after the change (the same object the write answers) and `changed`, the members whose value would change, including ones that were not sent.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the trade.
-      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
+      # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409.
       # @param body [UpdateTradeInput]
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [Trade]

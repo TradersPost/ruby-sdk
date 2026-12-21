@@ -46,13 +46,13 @@ module TradersPost
     # @param user_agent [String, nil] appended to the User-Agent of every request
     # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA
     # @param proxy [String, nil] an HTTP proxy, `http://host:port`
-    # @param verify_ssl [Boolean] false turns the TLS checks off: for a test server, never in production
-    # @param gateway_url [String, nil] streams only: connect to this WebSocket gateway (`wss://relay.internal:8443`) instead of the address a
-    #   session names; its scheme, host and port replace the session's and the path stays (`http` and `https` mean `ws` and `wss`).
-    #   the session's own address when omitted (never read from the environment). REST calls still go to `base_url`.
+    # @param gateway_url [String, nil] streams only: connect to this WebSocket gateway (`wss://relay.internal:8443`, or with a path,
+    #   `wss://proxy.example/tp`) instead of the address a session names; its scheme, host and port replace the session's, and its path is kept
+    #   as a prefix of the session's path, the way the path of `base_url` is for REST (`http` and `https` mean `ws` and `wss`). The session's own
+    #   address when omitted (never read from the environment). REST calls still go to `base_url`.
     # @raise [ConfigurationError] when there is no token, or an option is out of range
     def initialize(token = nil, base_url: nil, timeout: DEFAULT_TIMEOUT, http_client: nil, user_agent: nil,
-                   ca_file: nil, proxy: nil, verify_ssl: true, gateway_url: nil)
+                   ca_file: nil, proxy: nil, gateway_url: nil)
       token = ENV.fetch('TRADERSPOST_TOKEN', nil) if token.nil?
       raise ConfigurationError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.strip.empty?
       raise ConfigurationError, 'timeout must be a positive number of seconds' unless timeout.is_a?(Numeric) && timeout.positive?
@@ -73,16 +73,13 @@ module TradersPost
       configuration.access_token = token.to_s
       configuration.timeout = timeout
       configuration.ssl_ca_cert = ca_file unless ca_file.nil?
-      configuration.verify_ssl = verify_ssl
-      configuration.verify_ssl_host = verify_ssl
 
       agent = "traderspost-ruby/#{VERSION}"
       agent = "#{agent} #{user_agent}" unless user_agent.nil? || user_agent.to_s.empty?
       @base_url = base_url
       @ca_file = ca_file
-      @verify_ssl = verify_ssl
       @proxy = proxy
-      @gateway_url = Stream.gateway_origin(gateway_url)
+      @gateway_url = Stream.gateway_base(gateway_url)
 
       register_resources(
         Transport.new(configuration, http_client: http_client, user_agent: agent, proxy: proxy)
@@ -105,7 +102,7 @@ module TradersPost
     # @param trading [true, Hash, nil] `true` for orders and positions
     # @return [TradersPost::Stream]
     def stream(market: nil, trading: nil, **options)
-      Stream.new(self, market: market, trading: trading, **{ ca_file: @ca_file, verify_ssl: @verify_ssl, proxy: @proxy, gateway_url: @gateway_url }.merge(options))
+      Stream.new(self, market: market, trading: trading, **{ ca_file: @ca_file, proxy: @proxy, gateway_url: @gateway_url }.merge(options))
     end
 
     # The token is left out on purpose.
