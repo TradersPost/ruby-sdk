@@ -8,7 +8,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 | Package | gem `traderspost` (`require 'traderspost'`) |
 | Requires | Ruby 3.1 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Version 0.2.0 is published to RubyGems. |
+| Status | **Preview.** Version 0.3.0 is published to RubyGems. |
 
 ## Install
 
@@ -603,7 +603,7 @@ To test against the real API, use a paper account and a token made with the **Pa
 ## Versioning
 
 The SDK follows [semantic versioning](https://semver.org): a patch release never changes the API. While it is in preview (`0.x`) a
-minor version may change the API, so pin the minor version you use; every release is listed in the releases of the repository. Pin it in your Gemfile: `gem 'traderspost', '~> 0.2.0'`.
+minor version may change the API, so pin the minor version you use; every release is listed in the releases of the repository. Pin it in your Gemfile: `gem 'traderspost', '~> 0.3.0'`.
 
 The API it talks to is versioned in the path (`/v1`), and a new version of this SDK never changes what `/v1` does. `/v1` changes only
 in ways that keep working code working: a new member in an answer and a new value of an enumeration are not breaking changes, so the SDK
