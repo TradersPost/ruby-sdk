@@ -552,7 +552,7 @@ module TradersPost
         session = @stream.session_for(@name)
         endpoint = session.endpoints&.public_send(@name)
         if endpoint.nil?
-          return Result.new(fatal: ConfigurationError.new("the token cannot open the #{@name} stream: it has no scope for it (stream:#{@name})"))
+          return Result.new(fatal: ConfigurationError.new(missing_endpoint_message))
         end
 
         Connection.new(@stream, @name, endpoint, session.subprotocol || SUBPROTOCOL, @subscriptions).run
@@ -561,6 +561,19 @@ module TradersPost
 
         @stream.emit(Notice.new(endpoint: @name, kind: :session_failed, message: "A new session could not be opened: #{Stream.reason(e)}."))
         Result.new(retry_after: e.retry_after)
+      end
+
+      # The session has no address for this endpoint. For `trading` that is a token without `stream:trading`, or a session none of whose
+      # accounts carries orders and positions (TradersPost Paper carries quotes only, a broker's own paper account streams orders);
+      # for `market` it is a token without `stream:market`.
+      def missing_endpoint_message
+        if @name == :trading
+          'the session has no trading endpoint, so orders and positions cannot be streamed: the token lacks the stream:trading scope, or none ' \
+            'of its accounts carries orders and positions (a TradersPost Paper account carries quotes only; a broker\'s own paper account ' \
+            'streams orders). Follow orders and positions with orders.list and positions.list instead, or ask for market: only'
+        else
+          "the session has no #{@name} endpoint: the token needs the stream:#{@name} scope"
+        end
       end
 
       # True when the endpoint ends instead of reconnecting.

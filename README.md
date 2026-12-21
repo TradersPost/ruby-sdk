@@ -190,6 +190,8 @@ Error
 |- ConnectionError           no answer: refused, reset, DNS, TLS (`cause` keeps the reason)
 |- TimeoutError              the deadline passed, in the headers or in the body (`cause` keeps the reason)
 |- ConfigurationError        a bad option, base URL or gateway URL, or no token
+|  `- StreamDependencyError  `client.stream` without the `websocket-driver` gem
+|- StreamClosedError         a stream ended for good (`close_code`, `endpoint`): close 4403 or 4400
 `- InvalidArgumentError      a value or keyword the gem refuses before sending anything (a `limit` above 100, an unknown keyword)
 ```
 
@@ -270,9 +272,9 @@ one. Read the state, then decide. Any other 4xx is not worth repeating.
 
 ## Streaming
 
-`client.stream` follows quotes, orders and positions in real time over the two WebSocket endpoints of the API (see [Streaming](public-api-streaming.md) for the protocol). It needs one extra gem, `websocket-driver`, which the REST client does not use: add `gem 'websocket-driver', '~> 0.7'` to your `Gemfile` (see [Install](#install)). Without it, `client.stream` raises `TradersPost::StreamDependencyError`, whose message names that line.
+`client.stream` follows quotes, orders and positions in real time over the two WebSocket endpoints of the API (see [Streaming](https://docs.traderspost.io/docs/developer-resources/public-api-streaming) for the protocol). It needs one extra gem, `websocket-driver`, which the REST client does not use: add `gem 'websocket-driver', '~> 0.7'` to your `Gemfile` (see [Install](#install)). Without it, `client.stream` raises `TradersPost::StreamDependencyError`, whose message names that line.
 
-A **TradersPost Paper** account cannot stream: it is not in the session's accounts, and the REST routes are the way to follow it (poll `orders.list` and `positions.list`). Use a broker's own paper account to stream. A token whose account has no streamable account gets `422 no_streamable_accounts` ([Streaming](public-api-streaming.md)).
+A **TradersPost Paper** account is an account like any other, but it streams quotes only, not orders or positions: those need a broker account that streams (a broker's own paper account works), or REST polling (`orders.list`, `positions.list`). A token whose only streamable account is a Paper account gets a market-only session: `accounts` lists the Paper account (`channels: ["quotes"]`) and there is no trading endpoint, so `client.stream(market: { symbols: %w[AAPL], accounts: 'all' })` delivers quotes tagged with the Paper account's id (name its `connection_account_id` instead of `'all'` to follow just that account). `sources` stay available to name TradersPost's own feeds (`massive`, `traderspost`), for example `client.stream(market: { sources: %w[massive] })`, which needs no account at all. Asking for `trading:` on a session without a trading endpoint (no `stream:trading` scope, or no account that carries orders and positions) raises `TradersPost::ConfigurationError` from `each`, naming the cause, and ends the whole stream, a `market:` socket in it included. A token with `stream:trading` only and nothing that streams orders or positions gets `422 no_streamable_accounts` ([Streaming](https://docs.traderspost.io/docs/developer-resources/public-api-streaming)).
 
 ```ruby
 require 'traderspost'
@@ -298,7 +300,7 @@ rescue TradersPost::StreamClosedError => e
 end
 ```
 
-`market:` takes symbols (or `{ symbols:, sources:, accounts:, min_interval_ms: }`) and opens the market endpoint; `trading: true` (or `{ channels:, accounts:, asset_classes:, events: }`) opens the trading endpoint for orders and positions. Ask for one or both. The token needs the `stream:market` and `stream:trading` scopes.
+`market:` takes symbols (or `{ symbols:, sources:, accounts:, min_interval_ms: }`; `accounts:` is `'all'` or connection account ids; `sources:` alone is enough) and opens the market endpoint; `trading: true` (or `{ channels:, accounts:, asset_classes:, events: }`) opens the trading endpoint for orders and positions. Ask for one or both. The token needs the `stream:market` and `stream:trading` scopes.
 
 `each` yields one struct per message: `Hello`, `Subscribed`, `Quote`, `OrderUpdate`, `PositionUpdate`, `Snapshot`, `AccountStatus`, `SourceStatus`, `AccessChanged`, `ErrorMessage`, `Goodbye` and the rest, all in `TradersPost::Stream`. Decimals are strings, as in REST. Each has `endpoint` (`:market` or `:trading`) and `raw`, the message as a Hash, so a field the gem does not know yet is still there. A message type the gem does not know arrives as `Unknown`, never as an error. `Notice` and `Closed` tell you what the client did. Without a block, `each` returns an `Enumerator`.
 
@@ -319,7 +321,7 @@ answers, so `OrderUpdate#order` is a `TradersPost::Order`, the very model `clien
 `limit_price`, `average_fill_price`, `status`, `legs` ...), with decimals as strings, and a `nil` member the broker did not report. Keep one code path for both.
 `OrderUpdate#event` is what happened (`created`, `updated`, `partially_filled`, `filled`, `canceled`, `rejected`, `expired`, `replaced`), `#fill` the execution of a fill (`execution_id`, `quantity`, `price`),
 and `#seq` rises by one per account and stream, so a gap in it means a missed message. `Snapshot#items` are `TradersPost::Order`s for the `orders` stream
-and Hashes for `positions`. [Streaming](public-api-streaming.md#example-frames) shows each frame with its Ruby object.
+and Hashes for `positions`. [Streaming](https://docs.traderspost.io/docs/developer-resources/public-api-streaming#example-frames) shows each frame with its Ruby object.
 
 Change what you follow while it runs: `stream.subscribe(:market, %w[TSLA])` (or `stream.subscribe(:trading, channels: %w[orders])`) sends the subscription on the live socket within a fraction of a second, repeats it after every reconnect, and answers an id (`"m2"`). `stream.unsubscribe(id)` ends it; the subscriptions you started with are `"m1"` (market) and `"t1"` (trading). Both are safe from any thread, and `subscribe` raises `TradersPost::InvalidArgumentError` for an endpoint the stream was not built with.
 

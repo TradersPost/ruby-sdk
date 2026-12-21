@@ -1,6 +1,7 @@
 # Builds, tests and packages this SDK on every pull request and push to main, and weekly so a new release of a dependency or a
 # toolchain cannot break it unseen. It runs on the oldest and the newest language version the package supports. The package is
 # generated: this file comes from the TradersPost repository, so change it there, not here.
+# Warnings fail the build on these pinned Ruby versions only: a job on a floating version (latest, head) would break on a new release, so it would not be strict.
 name: CI
 
 on:
@@ -35,7 +36,16 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
       - run: gem install --no-document typhoeus websocket-driver
-      - run: ruby -I lib -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
+      - run: |
+          # Ruby warnings fail the step when they come from this gem (its lib/ or its tests); a warning from an installed gem
+          # (a path under /gems/) is reported but not ours to fix.
+          strict() {
+            "$@" 2>warn.log && status=0 || status=$?
+            cat warn.log >&2
+            test "$status" -eq 0 || return "$status"
+            if grep 'warning:' warn.log | grep -v '/gems/'; then echo 'warnings from the gem or its tests' >&2; return 1; fi
+          }
+          strict ruby -w -I lib -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
       - name: Start the contract mock of the API
         timeout-minutes: 5
         run: |
@@ -46,14 +56,31 @@ jobs:
       - name: The contract tests run against the mock (they skip without it)
         timeout-minutes: 5
         run: |
+          # Ruby warnings fail the step when they come from this gem (its lib/ or its tests); a warning from an installed gem
+          # (a path under /gems/) is reported but not ours to fix.
+          strict() {
+            "$@" 2>warn.log && status=0 || status=$?
+            cat warn.log >&2
+            test "$status" -eq 0 || return "$status"
+            if grep 'warning:' warn.log | grep -v '/gems/'; then echo 'warnings from the gem or its tests' >&2; return 1; fi
+          }
           test -n "$CONTRACT_BASE_URL"
-          ruby -I lib -I contract_tests contract_tests/contract_test.rb
+          strict ruby -w -I lib -I contract_tests contract_tests/contract_test.rb
       - name: The streaming tests run against a fake gateway, with websocket-driver installed
         timeout-minutes: 5
-        run: ruby -w -I lib -I contract_tests contract_tests/stream_test.rb
+        run: |
+          # Ruby warnings fail the step when they come from this gem (its lib/ or its tests); a warning from an installed gem
+          # (a path under /gems/) is reported but not ours to fix.
+          strict() {
+            "$@" 2>warn.log && status=0 || status=$?
+            cat warn.log >&2
+            test "$status" -eq 0 || return "$status"
+            if grep 'warning:' warn.log | grep -v '/gems/'; then echo 'warnings from the gem or its tests' >&2; return 1; fi
+          }
+          strict ruby -w -I lib -I contract_tests contract_tests/stream_test.rb
       - name: The gem builds
         timeout-minutes: 5
-        run: gem build traderspost.gemspec
+        run: gem build --strict traderspost.gemspec
       - name: The README quick start is the example, and the example compiles
         timeout-minutes: 5
         run: |
