@@ -19,7 +19,12 @@ module TradersPost
     def self._deserialize(type, value)
       case type.to_sym
       when :Time
-        Time.parse(value)
+        # `Time.iso8601` reads the timestamps of the API (ISO 8601) without the guessing of `Time.parse`, which is the cost of decoding a list.
+        begin
+          Time.iso8601(value)
+        rescue ArgumentError
+          Time.parse(value)
+        end
       when :Date
         Date.parse(value)
       when :String

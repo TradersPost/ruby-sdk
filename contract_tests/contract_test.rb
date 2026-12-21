@@ -311,16 +311,16 @@ class ContractTest < Minitest::Test
     assert_predicate response, :idempotent_replayed?
   end
 
-  def test_tls_proxy_and_verify_options_reach_the_request
+  def test_tls_and_proxy_options_reach_the_request_and_the_checks_are_always_on
     sent = []
     http_client = ->(request) { sent << request && account_response }
-    TradersPost::Client.new(TOKEN, http_client: http_client, ca_file: '/etc/ca.pem', proxy: 'http://proxy:3128', verify_ssl: false).account.get
+    TradersPost::Client.new(TOKEN, http_client: http_client, ca_file: '/etc/ca.pem', proxy: 'http://proxy:3128').account.get
 
     options = sent.first.options
     assert_equal '/etc/ca.pem', options[:cainfo]
     assert_equal 'http://proxy:3128', options[:proxy]
-    assert_equal false, options[:ssl_verifypeer]
-    assert_equal 0, options[:ssl_verifyhost]
+    assert_equal true, options[:ssl_verifypeer]
+    assert_equal 2, options[:ssl_verifyhost]
   end
 
   def test_an_error_page_that_is_not_a_problem_still_has_a_message_and_a_request_id
@@ -370,9 +370,14 @@ class ContractTest < Minitest::Test
     end
   end
 
-  def test_verify_ssl_false_accepts_an_untrusted_certificate
+  def test_there_is_no_switch_to_skip_the_tls_checks
+    assert_raises(ArgumentError) { TradersPost::Client.new(TOKEN, verify_ssl: false) }
+    assert_raises(ArgumentError) { TradersPost::Client.from_env(token: TOKEN, verify_ssl: false) }
+    assert_raises(ArgumentError) { TradersPost::Client.new(TOKEN, http_client: ->(_) {}).stream(market: %w[AAPL], verify_ssl: false) }
+    assert_raises(ArgumentError) { TradersPost::Stream.open_socket(URI('wss://localhost:1/stream/market'), verify_ssl: false) }
     with_tls_server do |port, _ca_file|
-      assert_equal 'Stubbed', TradersPost::Client.new(TOKEN, base_url: "https://127.0.0.1:#{port}", verify_ssl: false).account.get.name
+      error = assert_raises(TradersPost::ConnectionError) { TradersPost::Client.new(TOKEN, base_url: "https://127.0.0.1:#{port}").account.get }
+      refute_includes error.message, 'verify_ssl'
     end
   end
 
@@ -513,6 +518,35 @@ class ContractTest < Minitest::Test
     end
   end
 
+  # The pinned rule of every SDK (sdks/README.md "outcome_unknown"), in the five cases that tell the SDKs apart.
+  def test_outcome_unknown_is_true_only_for_a_write_that_may_have_been_applied
+    answer = ->(code, **headers) { Typhoeus::Response.new(mock: true, code: code, headers: headers, body: '{}') }
+    order = TradersPost::CreateOrderInput.new(symbol: 'AAPL')
+    flags = lambda do |response, &call|
+      error = assert_raises(TradersPost::ServerError) { call.call(TradersPost::Client.new(TOKEN, http_client: ->(_) { response })) }
+      [error.retryable?, error.outcome_unknown?]
+    end
+
+    assert_equal [false, true], flags.call(answer.call(500)) { |c| c.orders.create('acct', order) }, 'a plain 500 on an order write'
+    assert_equal [false, false], flags.call(answer.call(500)) { |c| c.strategies.enable(ID) }, 'a plain 500 on another write'
+    assert_equal [false, true], flags.call(answer.call(503)) { |c| c.strategies.enable(ID) }, 'a bare 503 on a write'
+    assert_equal [true, false], flags.call(answer.call(503, 'Retry-After' => '1')) { |c| c.strategies.enable(ID) }, '503 with Retry-After on another write'
+    [500, 502, 503, 504].each { |code| assert_equal false, flags.call(answer.call(code)) { |c| c.account.get }.last, "a read after #{code} is never unknown" }
+  end
+
+  def test_a_400_is_a_bad_request_error_and_a_422_a_validation_error
+    body = JSON.generate(status: 400, code: 'bad_request', title: 'Bad Request', detail: 'The cursor is not valid.')
+    http_client = ->(_request) { Typhoeus::Response.new(mock: true, code: 400, body: body, headers: { 'Content-Type' => 'application/problem+json' }) }
+    error = assert_raises(TradersPost::BadRequestError) { TradersPost::Client.new(TOKEN, http_client: http_client).strategies.list }
+
+    assert_equal 400, error.status
+    assert_equal 'bad_request', error.code
+    assert_equal 'The cursor is not valid.', error.message
+    refute_kind_of TradersPost::ValidationError, error
+    refute_predicate error, :retryable?
+    refute_predicate error, :outcome_unknown?
+  end
+
   # The set that every SDK holds to the stricter rule: place, modify and cancel an order, cancel all orders, close a position, close all.
   def test_the_six_order_and_position_writes_are_the_calls_at_a_broker_and_no_other_call_is
     order = TradersPost::CreateOrderInput.new(symbol: 'AAPL')
@@ -554,7 +588,7 @@ class ContractTest < Minitest::Test
 
   def test_the_error_classes_follow_the_one_hierarchy
     {
-      400 => TradersPost::ValidationError, 401 => TradersPost::AuthenticationError, 402 => TradersPost::PaymentRequiredError,
+      400 => TradersPost::BadRequestError, 401 => TradersPost::AuthenticationError, 402 => TradersPost::PaymentRequiredError,
       403 => TradersPost::PermissionError, 404 => TradersPost::NotFoundError, 409 => TradersPost::ConflictError, 422 => TradersPost::ValidationError,
       429 => TradersPost::RateLimitError, 500 => TradersPost::ServerError, 502 => TradersPost::ServerError,
       405 => TradersPost::ApiError, 410 => TradersPost::ApiError, 413 => TradersPost::ApiError
@@ -571,6 +605,8 @@ class ContractTest < Minitest::Test
       refute_operator klass, :<, TradersPost::ApiError
     end
     refute_operator TradersPost::TimeoutError, :<, TradersPost::ConnectionError
+    refute_operator TradersPost::ValidationError, :<, TradersPost::BadRequestError
+    refute_operator TradersPost::BadRequestError, :<, TradersPost::ValidationError
   end
 
   def test_a_connection_failure_keeps_its_cause_and_a_403_its_required_scopes
@@ -626,20 +662,27 @@ class ContractTest < Minitest::Test
     end
   end
 
-  def test_per_call_headers_are_sent_but_never_replace_the_protected_ones
+  def test_per_call_headers_are_sent
     sent = []
     http_client = ->(request) { sent << request && account_response }
-    TradersPost::Client.new(TOKEN, http_client: http_client).account.get(
-      request_options: { headers: { 'X-Trace-Id' => 'trace-1', 'authorization' => 'Bearer stolen', 'Accept' => 'text/plain', 'Content-Type' => 'x/y', 'Idempotency-Key' => 'nope' } }
-    )
+    TradersPost::Client.new(TOKEN, http_client: http_client).account.get(request_options: { headers: { 'X-Trace-Id' => 'trace-1' } })
     headers = sent.first.options[:headers]
 
     assert_equal 'trace-1', headers['X-Trace-Id']
     assert_equal "Bearer #{TOKEN}", headers['Authorization']
     assert_equal 'application/json', headers['Accept']
-    refute headers.key?('authorization')
-    refute headers.key?('Idempotency-Key')
-    refute headers.key?(:'Idempotency-Key')
+  end
+
+  def test_a_per_call_header_the_gem_owns_is_refused_before_anything_is_sent
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: ->(request) { sent << request && account_response })
+
+    ['Authorization', 'authorization', 'User-Agent', 'user-agent', 'Accept', 'content-type', 'Content-Type', 'Idempotency-Key', :'idempotency-key'].each do |name|
+      error = assert_raises(TradersPost::InvalidArgumentError, name.to_s) { client.account.get(request_options: { headers: { 'X-Trace-Id' => 'ok', name => 'x' } }) }
+      assert_includes error.message, name.to_s
+      assert_raises(TradersPost::InvalidArgumentError, name.to_s) { client.strategies.enable(ID, request_options: { headers: { name => 'x' } }) }
+    end
+    assert_empty sent
   end
 
   def test_the_mock_sees_the_per_call_header
@@ -677,6 +720,26 @@ class ContractTest < Minitest::Test
     sent.clear
     assert_raises(TradersPost::InvalidArgumentError) { client.account.get(request_options: { idempotency_key: 'on-a-read' }) }
     assert_empty sent
+  end
+
+  def test_a_preview_cannot_be_sent_with_an_idempotency_key
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: ->(request) { sent << request && account_response })
+
+    assert_raises(TradersPost::InvalidArgumentError) { client.strategies.preview_enable(ID, request_options: { idempotency_key: 'on-a-preview' }) }
+    assert_raises(TradersPost::InvalidArgumentError) { client.strategies.preview_enable(ID, idempotency_key: 'on-a-preview') }
+    assert_raises(TradersPost::InvalidArgumentError) { client.orders.preview_create('acct', TradersPost::CreateOrderInput.new(symbol: 'AAPL'), request_options: { idempotency_key: 'k' }) }
+    assert_empty sent
+  end
+
+  def test_the_path_of_the_base_url_is_a_prefix_of_every_path_and_a_trailing_slash_adds_no_second_slash
+    sent = []
+    http_client = ->(request) { sent << request && account_response }
+    ['https://proxy.example/tp', 'https://proxy.example/tp/', 'https://proxy.example'].each do |base_url|
+      TradersPost::Client.new(TOKEN, base_url: base_url, http_client: http_client).account.get
+    end
+
+    assert_equal %w[https://proxy.example/tp/v1/account https://proxy.example/tp/v1/account https://proxy.example/v1/account], sent.map(&:base_url)
   end
 
   def test_unknown_or_malformed_request_options_are_refused_before_sending

@@ -32,10 +32,12 @@ module TradersPost
 
       write = WRITES.include?(http_method.to_s.upcase)
       broker_write = opts[:broker_write] == true
-      raise InvalidArgumentError, 'idempotency_key: only goes with a write; a read has no Idempotency-Key' if !write && !per_call.idempotency_key.nil?
-
-      # A preview (`dry_run=true`) changes nothing and needs no key, so none is sent.
+      # A preview (`dry_run=true`) changes nothing and needs no key, so none can be sent: it is refused like a read's.
       preview = opts[:query_params].is_a?(Hash) && opts[:query_params].any? { |name, value| name.to_s == 'dry_run' && value.to_s == 'true' }
+      unless per_call.idempotency_key.nil? || (write && !preview)
+        raise InvalidArgumentError, "idempotency_key: only goes with a write that is applied; a #{preview ? 'preview' : 'read'} has no Idempotency-Key"
+      end
+
       given = headers.find { |name, _| name.to_s.casecmp?('idempotency-key') }
       headers[:'Idempotency-Key'] = per_call.idempotency_key.to_s if given.nil? && write && !preview && !per_call.idempotency_key.nil?
       given = headers.find { |name, _| name.to_s.casecmp?('idempotency-key') }
@@ -158,7 +160,7 @@ module TradersPost
               else
                 reason = response.return_message
                 if UNTRUSTED.include?(response.return_code)
-                  ConnectionError.new("TLS verification failed (#{reason}): pass ca_file: with your CA bundle, or verify_ssl: false for a test server.")
+                  ConnectionError.new("TLS verification failed (#{reason}): pass ca_file: with the PEM bundle of your certificate authority.")
                 else
                   ConnectionError.new(reason.nil? ? 'The API could not be reached.' : "The API could not be reached: #{reason}")
                 end
@@ -185,7 +187,8 @@ module TradersPost
       when 403 then PermissionError
       when 404 then NotFoundError
       when 409 then ConflictError
-      when 400, 422 then ValidationError
+      when 400 then BadRequestError
+      when 422 then ValidationError
       when 429 then RateLimitError
       when 500..599 then ServerError
       else ApiError

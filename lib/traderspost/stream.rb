@@ -92,29 +92,30 @@ module TradersPost
 
     GATEWAY_SCHEMES = { 'ws' => 'ws', 'http' => 'ws', 'wss' => 'wss', 'https' => 'wss' }.freeze
 
-    # The gateway the streams connect to, as `scheme://host[:port]` (`wss://relay.internal:8443`; `http` and `https` mean `ws` and `wss`):
-    # the argument, else nil (the address a session names). Never read from the environment: a stray variable must not
-    # send a token to another server.
-    # @raise [ConfigurationError] for a value with a path, a query, credentials, no host or another scheme
-    def self.gateway_origin(value = nil)
+    # The gateway the streams connect to, as `scheme://host[:port][/prefix]` (`wss://relay.internal:8443`, `wss://proxy.example/tp`; `http` and
+    # `https` mean `ws` and `wss`): the argument, else nil (the address a session names). A path is the prefix of the session's own path
+    # (`wss://proxy.example/tp` reaches `/tp/stream/market`), the way the path of the base URL is for REST; a trailing slash is dropped, so it
+    # never makes a double one. Never read from the environment: a stray variable must not send a token to another server.
+    # @raise [ConfigurationError] for a value with a query, a fragment, credentials, no host or another scheme
+    def self.gateway_base(value = nil)
       text = value.to_s.strip.then { |item| item.empty? ? nil : item }
       return nil if text.nil?
 
-      invalid = ConfigurationError.new("The gateway URL \"#{text}\" is not a ws, wss, http or https address with a host and no path.")
+      invalid = ConfigurationError.new("The gateway URL \"#{text}\" is not a ws, wss, http or https address with a host and no query, fragment or credentials.")
       uri = begin
         URI.parse(text)
       rescue URI::InvalidURIError
         raise invalid
       end
       scheme = GATEWAY_SCHEMES[uri.scheme.to_s.downcase]
-      raise invalid if scheme.nil? || uri.host.to_s.empty? || !['', '/'].include?(uri.path.to_s) || uri.query || uri.fragment || uri.userinfo || uri.opaque
+      raise invalid if scheme.nil? || uri.host.to_s.empty? || uri.query || uri.fragment || uri.userinfo || uri.opaque
 
       port = uri.port && uri.port != uri.default_port ? ":#{uri.port}" : ''
-      "#{scheme}://#{uri.host}#{port}"
+      "#{scheme}://#{uri.host}#{port}#{uri.path.to_s.sub(%r{/+\z}, '')}"
     end
 
-    # The address to connect to: the session's `url` with the scheme, host and port of `gateway` (an origin from {gateway_origin}); its
-    # path and query stay. The session's own address when there is no gateway.
+    # The address to connect to: the session's `url` with the scheme, host and port of `gateway` (from {gateway_base}) and the gateway's
+    # path, if it has one, in front of the session's path; the query stays. The session's own address when there is no gateway.
     def self.move_to_gateway(url, gateway)
       return url if gateway.nil?
 
@@ -136,19 +137,19 @@ module TradersPost
 
     # Opens the socket of one endpoint: plain TCP for `ws://`, TLS for `wss://`. The default of `socket_factory:`.
     # With `proxy:` (`http://[user:password@]host:port`) the socket is a tunnel the proxy opened with HTTP CONNECT; TLS runs inside it.
-    def self.open_socket(uri, ca_file: nil, connect_timeout: 10, verify_ssl: true, proxy: nil)
+    def self.open_socket(uri, ca_file: nil, connect_timeout: 10, proxy: nil)
       port = uri.port || (uri.scheme == 'wss' ? 443 : 80)
       tcp = proxy ? tunnel(URI(proxy), uri.hostname, port, connect_timeout) : Socket.tcp(uri.hostname, port, connect_timeout: connect_timeout)
       return tcp unless uri.scheme == 'wss'
 
       context = OpenSSL::SSL::SSLContext.new
-      context.set_params(verify_mode: verify_ssl ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE)
+      context.set_params(verify_mode: OpenSSL::SSL::VERIFY_PEER)
       context.ca_file = ca_file if ca_file
       ssl = OpenSSL::SSL::SSLSocket.new(tcp, context)
       ssl.hostname = uri.hostname
       ssl.sync_close = true
       Timeout.timeout(connect_timeout) { ssl.connect }
-      ssl.post_connection_check(uri.hostname) if verify_ssl
+      ssl.post_connection_check(uri.hostname)
       ssl
     rescue StandardError
       (ssl || tcp)&.close
@@ -316,8 +317,7 @@ module TradersPost
 
       def run
         uri = URI(Stream.move_to_gateway(@endpoint.url, @stream.gateway_url))
-        io = @stream.socket_factory.call(uri, ca_file: @stream.ca_file, connect_timeout: @stream.connect_timeout, verify_ssl: @stream.verify_ssl,
-                                             proxy: @stream.proxy)
+        io = @stream.socket_factory.call(uri, ca_file: @stream.ca_file, connect_timeout: @stream.connect_timeout, proxy: @stream.proxy)
         begin
           loop_on(io, uri)
         ensure
@@ -618,7 +618,7 @@ module TradersPost
       end
     end
 
-    attr_reader :ca_file, :connect_timeout, :verify_ssl, :poll_interval, :renew_before, :silence_limit, :ping_interval,
+    attr_reader :ca_file, :connect_timeout, :poll_interval, :renew_before, :silence_limit, :ping_interval,
                 :max_attempts, :reconnect_replaced, :jitter, :socket_factory, :wall, :proxy, :gateway_url
 
     # @param client [TradersPost::Client]
@@ -632,18 +632,18 @@ module TradersPost
     # @param renew_before [Numeric] seconds before the session ends to send `reauthorize`
     # @param max_attempts [Integer, nil] consecutive failed reconnects before {TradersPost::ConnectionError}; nil never gives up
     # @param ca_file [String, nil] PEM bundle for a private CA
-    # @param verify_ssl [Boolean] false turns TLS verification off: for a test gateway only
     # @param proxy [String, nil] an HTTP proxy, `http://[user:password@]host:port`, the sockets tunnel through with CONNECT
-    # @param gateway_url [String, nil] connect to this gateway (`wss://relay.internal:8443`) instead of the address a session names: its
-    #   scheme, host and port replace the session's and the path stays; the session's own address when omitted (never read from the environment)
-    # @param socket_factory [#call, nil] `(uri, ca_file:, connect_timeout:, verify_ssl:, proxy:)` returns an IO; for tests
+    # @param gateway_url [String, nil] connect to this gateway (`wss://relay.internal:8443`, `wss://proxy.example/tp`) instead of the address a
+    #   session names: its scheme, host and port replace the session's and its path, if any, is a prefix of the session's path; the session's
+    #   own address when omitted (never read from the environment)
+    # @param socket_factory [#call, nil] `(uri, ca_file:, connect_timeout:, proxy:)` returns an IO; for tests
     # @param clock [#call, nil] monotonic seconds; for tests
     # @param wall_clock [#call, nil] the current `Time`; for tests
     # @param sleeper [#call, nil] called with the seconds of a back-off instead of waiting; for tests
     # @param jitter [#call, nil] a number in 0...1; for tests
     # @param poll_interval [Numeric] seconds a socket waits for data before it checks the timers and `stop`
     def initialize(client, market: nil, trading: nil, buffer: 1000, overflow: :block, reconnect_replaced: false, ping_interval: 20,
-                   silence_limit: 60, renew_before: 180, max_attempts: nil, ca_file: nil, verify_ssl: true, connect_timeout: 10, proxy: nil,
+                   silence_limit: 60, renew_before: 180, max_attempts: nil, ca_file: nil, connect_timeout: 10, proxy: nil,
                    gateway_url: nil, socket_factory: nil, clock: nil, wall_clock: nil, sleeper: nil, jitter: nil, poll_interval: 0.25)
       raise InvalidArgumentError, 'overflow must be :block or :drop_oldest' unless %i[block drop_oldest].include?(overflow)
       raise InvalidArgumentError, 'buffer must be a positive Integer' unless buffer.is_a?(Integer) && buffer.positive?
@@ -653,7 +653,7 @@ module TradersPost
 
       @runners = commands.to_h { |name, command| [name, Runner.new(self, name, Subscriptions.new(name == :market ? 'm' : 't', [command]))] }
 
-      @gateway_url = Stream.gateway_origin(gateway_url)
+      @gateway_url = Stream.gateway_base(gateway_url)
       Stream.load_driver!
       @client = client
       @queue = EventQueue.new(buffer, overflow)
@@ -665,7 +665,6 @@ module TradersPost
       @renew_before = renew_before
       @max_attempts = max_attempts
       @ca_file = ca_file
-      @verify_ssl = verify_ssl
       @proxy = proxy
       @connect_timeout = connect_timeout
       @socket_factory = socket_factory || Stream.method(:open_socket)

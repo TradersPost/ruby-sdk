@@ -10,7 +10,7 @@ Gem::Specification.new do |s|
   s.email = ['support@traderspost.io']
   s.homepage = 'https://github.com/TradersPost/traderspost-ruby'
   s.summary = 'Ruby client for the TradersPost API'
-  s.description = 'Ruby client for the TradersPost API: strategies, subscriptions, orders and positions, with retries and idempotency keys built in.'
+  s.description = 'The TradersPost API client for Ruby.'
   s.license = 'Apache-2.0'
   s.required_ruby_version = '>= 3.1'
 
