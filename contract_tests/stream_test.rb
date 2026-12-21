@@ -25,6 +25,10 @@ SHARED_FRAMES = JSON.parse(File.read(File.expand_path('fixtures/real_frames.json
 REAL_FRAMES = SHARED_FRAMES.map { |entry| entry['frame'] }.freeze
 
 # A gateway on 127.0.0.1 whose behaviour is chosen by the ticket's prefix.
+# A TradersPost Paper connection account: it carries quotes only, so a session with only this account has no trading endpoint.
+PAPER_ACCOUNT = { connection_account_id: 'paper-1', mode: 'paper', broker_slug: 'traderspost', platform_broker_slug: 'traderspost',
+                  name: 'TradersPost Paper', channels: ['quotes'] }.freeze
+
 class FakeGateway
   Wire = Struct.new(:url, :io) do
     def write(data)
@@ -103,7 +107,9 @@ class FakeGateway
 
   def opened(driver, state)
     send_json(driver, state, type: 'hello', protocol: 'traderspost.stream.v1', session_id: 'ses_fake', heartbeat_interval_ms: 25_000,
-                             expires_at: (Time.now + @expires_in).utc.iso8601(3), limits: {}, accounts: [], sources: [])
+                             expires_at: (Time.now + @expires_in).utc.iso8601(3), limits: {},
+                             accounts: state[:ticket].start_with?('paper') ? [PAPER_ACCOUNT] : [],
+                             sources: state[:ticket].start_with?('src') ? [{ id: 'massive', state: 'up' }, { id: 'traderspost', state: 'up' }] : [])
     record(:open, state[:ticket])
   end
 
@@ -121,7 +127,9 @@ class FakeGateway
   def subscribed(driver, state, message, ticket)
     return if ticket.start_with?('quiet')
 
-    send_json(driver, state, type: 'subscribed', id: message['id'], subscription_id: 'sub1', channels: message['channels'], accounts: [], sources: [])
+    send_json(driver, state, type: 'subscribed', id: message['id'], subscription_id: 'sub1', channels: message['channels'],
+                             accounts: ticket.start_with?('paper') ? [PAPER_ACCOUNT.fetch(:connection_account_id)] : [],
+                             sources: Array(message['sources']))
     case ticket
     when /\Ac(\d{4})/ then close_with(driver, state, Regexp.last_match(1).to_i)
     when /\Azero/
@@ -135,7 +143,7 @@ class FakeGateway
       SHARED_FRAMES.select { |entry| entry['endpoint'] == endpoint }.each { |entry| state[:lock].synchronize { driver.text(JSON.generate(entry['frame'])) } }
     when /\Amany/ then 40.times { |i| send_json(driver, state, quote(i)) }
     else
-      send_json(driver, state, quote(0))
+      send_json(driver, state, quote(0, paper: ticket.start_with?('paper')))
       send_json(driver, state, type: 'future.thing', answer: 42)
     end
   end
@@ -145,8 +153,9 @@ class FakeGateway
     driver.close('closing', code)
   end
 
-  def quote(index)
-    { type: 'quote', subscriptions: ['sub1'], source: { connection_account_id: 'acc', mode: 'paper', broker_slug: 'alpaca', platform_broker_slug: 'alpaca' },
+  def quote(index, paper: false)
+    source = paper ? PAPER_ACCOUNT.slice(:connection_account_id, :mode, :broker_slug, :platform_broker_slug) : { connection_account_id: 'acc', mode: 'paper', broker_slug: 'alpaca', platform_broker_slug: 'alpaca' }
+    { type: 'quote', subscriptions: ['sub1'], source: source,
       data: { symbol: 'AAPL', asset_class: 'us_equity', bid: '189.10', ask: '189.12', last: "189.1#{index % 10}", mark: nil, quoted_at: nil, status: 'realtime', source: nil } }
   end
 
@@ -157,14 +166,15 @@ end
 
 # Hands out a session for each call, with the ticket names given in order (the last repeats).
 class FakeClient
-  Session = Struct.new(:subprotocol, :endpoints)
+  Session = Struct.new(:subprotocol, :endpoints, :accounts)
   Endpoints = Struct.new(:market, :trading)
   Endpoint = Struct.new(:url, :ticket, :expires_at)
 
   attr_reader :opened
 
-  def initialize(gateway, tickets, error: nil)
+  def initialize(gateway, tickets, error: nil, trading_endpoint: true)
     @gateway = gateway
+    @trading_endpoint = trading_endpoint
     @tickets = tickets
     @error = error
     @opened = 0
@@ -178,7 +188,8 @@ class FakeClient
 
     n = @mutex.synchronize { @opened += 1 }
     ticket = "#{@tickets[[n, @tickets.size].min - 1]}-#{n}"
-    Session.new('traderspost.v1', Endpoints.new(Endpoint.new(@gateway.url('market'), ticket, nil), Endpoint.new(@gateway.url('trading'), ticket, nil)))
+    trading = @trading_endpoint ? Endpoint.new(@gateway.url('trading'), ticket, nil) : nil
+    Session.new('traderspost.v1', Endpoints.new(Endpoint.new(@gateway.url('market'), ticket, nil), trading), @trading_endpoint ? nil : [])
   end
 end
 
@@ -212,8 +223,8 @@ class StreamTest < Minitest::Test
     @gateway.stop
   end
 
-  def build(tickets, market: %w[AAPL], trading: nil, **options)
-    client = FakeClient.new(@gateway, tickets)
+  def build(tickets, market: %w[AAPL], trading: nil, trading_endpoint: true, **options)
+    client = FakeClient.new(@gateway, tickets, trading_endpoint: trading_endpoint)
     options = { poll_interval: 0.01, sleeper: ->(_) {}, jitter: -> { 0.5 } }.merge(options)
     stream = Stream.new(client, market: market, trading: trading, **options)
     @streams << stream
@@ -779,6 +790,73 @@ class StreamTest < Minitest::Test
     assert_nil queue.pop
     refute queue.push(:c)
     producer.join
+  end
+
+  def test_a_paper_only_session_lists_the_paper_account_and_streams_its_quotes_without_a_trading_endpoint
+    stream, client = build(%w[paper], market: { symbols: %w[AAPL], accounts: 'all' }, trading_endpoint: false)
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal 1, client.opened
+    assert_equal [:market], events.map(&:endpoint).uniq
+    account = events.grep(Stream::Hello).first.accounts.first
+    assert_equal 'paper-1', account['connection_account_id']
+    assert_equal ['quotes'], account['channels']
+    assert_equal 'traderspost', account['broker_slug']
+    assert_equal({ 'op' => 'subscribe', 'id' => 'm1', 'channels' => ['quotes'], 'symbols' => ['AAPL'], 'accounts' => 'all' }, @gateway.received('subscribe').first.value)
+    assert_equal 'AAPL', events.last.symbol
+    assert_equal 'paper-1', events.last.source['connection_account_id']
+    assert_equal 'traderspost', events.last.source['broker_slug']
+  end
+
+  def test_a_session_with_no_connections_has_no_accounts_and_still_streams_quotes
+    stream, client = build(%w[ok], market: %w[AAPL], trading_endpoint: false)
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal 1, client.opened
+    assert_equal [], events.grep(Stream::Hello).first.accounts
+    assert_equal 'AAPL', events.last.symbol
+  end
+
+  def test_a_sources_subscription_names_only_the_sources_and_the_hello_lists_them
+    stream, = build(%w[src], market: { sources: %w[massive] }, trading_endpoint: false)
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Subscribed) }
+
+    assert_equal %w[massive traderspost], events.grep(Stream::Hello).first.sources.map { |source| source['id'] }
+    assert_equal({ 'op' => 'subscribe', 'id' => 'm1', 'channels' => ['quotes'], 'sources' => ['massive'] }, @gateway.received('subscribe').first.value)
+    assert_equal %w[massive], events.last.sources
+    assert_equal [], events.last.accounts
+  end
+
+  def test_a_sources_subscription_can_be_added_to_a_running_stream
+    stream, = build(%w[src], market: %w[AAPL], trading_endpoint: false)
+    collect(stream) do |event|
+      if event.is_a?(Stream::Hello)
+        stream.subscribe(:market, sources: %w[traderspost])
+        :done
+      end
+    end
+    wait_for { @gateway.received('subscribe').size >= 2 }
+
+    assert_equal %w[traderspost], @gateway.received('subscribe').last.value['sources']
+  end
+
+  def test_asking_for_orders_when_the_session_has_no_trading_endpoint_raises_a_clear_error
+    stream, = build(%w[ok], market: nil, trading: true, trading_endpoint: false)
+    error = assert_raises(TradersPost::ConfigurationError) { Timeout.timeout(10) { stream.each { nil } } }
+
+    assert_includes error.message, 'no trading endpoint'
+    assert_includes error.message, 'stream:trading'
+    assert_includes error.message, 'orders.list'
+    refute_includes error.message, 'cannot stream'
+    refute_includes error.message, 'accounts is empty'
+    assert_empty @gateway.received('subscribe')
+  end
+
+  def test_asking_for_quotes_and_orders_when_the_session_has_no_trading_endpoint_ends_the_stream_with_the_error
+    stream, = build(%w[ok], market: %w[AAPL], trading: true, trading_endpoint: false)
+    error = assert_raises(TradersPost::ConfigurationError) { Timeout.timeout(10) { stream.each { nil } } }
+
+    assert_includes error.message, 'no trading endpoint'
   end
 
   def test_both_endpoints_run_side_by_side
