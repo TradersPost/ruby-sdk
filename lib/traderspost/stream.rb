@@ -12,7 +12,8 @@ module TradersPost
   # `websocket-driver` is not installed. Streaming needs it; the REST client does not.
   class StreamDependencyError < ConfigurationError; end
 
-  # The server ended a socket in a way that no reconnect fixes: close `4403` (access removed) or `4400` (a protocol error).
+  # The server ended a socket in a way that no reconnect fixes: close `4403` (access removed), `4400` (a protocol error) or `4409`
+  # ({StreamReplacedError}).
   # `close_code` and `endpoint` say which. A failed session (an invalid or revoked token, a plan without streaming) raises the
   # {TradersPost::Error} subclass of its status instead.
   class StreamClosedError < Error
@@ -22,6 +23,22 @@ module TradersPost
       super(message)
       @close_code = close_code
       @endpoint = endpoint
+    end
+  end
+
+  # A newer connection replaced this one (close `4409`). It ends the whole stream, both endpoints, unless `reconnect_replaced: true`:
+  # two programs that reconnected would replace each other for ever.
+  class StreamReplacedError < StreamClosedError; end
+
+  # The server refused a subscription with an `error` message and no other subscription of the stream is accepted or waiting for an
+  # answer, so nothing would ever arrive. `subscription_id` is the id the refused one was made with (`m1`, `t1`, or what {Stream#subscribe}
+  # answered); `close_code` is nil, the server closed nothing.
+  class StreamSubscriptionRefusedError < StreamClosedError
+    attr_reader :subscription_id
+
+    def initialize(message, subscription_id:, endpoint:)
+      super(message, close_code: nil, endpoint: endpoint)
+      @subscription_id = subscription_id
     end
   end
 
@@ -47,9 +64,11 @@ module TradersPost
   # `each` yields every message as a struct (see {TradersPost::Stream} constants) and {Notice} and {Closed} events for what the client did.
   # A message this version does not know arrives as {Unknown} with its `raw` hash; a field it does not know is in `raw`.
   #
-  # Close codes: `4400` and `4403` raise {StreamClosedError} from `each`; `4410` (idle) and `4409` (replaced by a newer connection) end that
-  # endpoint and the client does not reconnect it (pass `reconnect_replaced: true` to reconnect after `4409`); anything else reconnects.
-  # `each` returns when every endpoint has ended or after {#stop}.
+  # Close codes: `4400` and `4403` raise {StreamClosedError} from `each`, and `4409` (replaced by a newer connection) raises its subclass
+  # {StreamReplacedError} (pass `reconnect_replaced: true` to reconnect instead); both end every endpoint. `4410` (idle) ends that
+  # endpoint and the client does not reconnect it; anything else reconnects.
+  # `each` returns when every endpoint has ended or after {#stop}. A subscription the server refuses is delivered as an {ErrorMessage}
+  # while another one is accepted or waiting; when none is left, `each` raises {StreamSubscriptionRefusedError} after it.
   #
   # Backpressure: events wait in a queue of `buffer` items. With `overflow: :block` (the default) a full queue stops the socket thread
   # reading, so a consumer that is too slow is eventually closed by the server with `4509` and the stream reconnects. With
@@ -64,11 +83,12 @@ module TradersPost
     MONOTONIC = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
     WALL = -> { Time.now }
     FATAL_CODES = [4400, 4403].freeze
-    STOP_CODES = [4409, 4410].freeze
     # The shortest wait before any reconnect, after a clean close or one right after connecting too: never a tight loop.
     MIN_RECONNECT_WAIT = 1.0
     # A connection that stayed up this long (seconds) starts the back-off again.
     STABLE_AFTER = 30
+    # The soonest a session is renewed after it starts or is renewed (seconds).
+    MIN_RENEW_WAIT = 10
     # The longest a renewal's back-off grows.
     MAX_RECONNECT_WAIT = 300
     # The longest wait the API can ask with `Retry-After` that is honored in full (a sanity cap: one hour).
@@ -255,7 +275,45 @@ module TradersPost
         @list = commands.to_h { |command| [command[:id], command] }
         @counter = commands.size
         @pending = []
+        @accepted = {}
+        @dead = {}
         @mutex = Mutex.new
+      end
+
+      def accepted(id)
+        @mutex.synchronize { @accepted[id] = true if @list.key?(id) }
+      end
+
+      # True when the id was waiting for its answer, and is now refused.
+      def refused(id)
+        @mutex.synchronize do
+          next false unless @list.key?(id) && !@accepted[id] && !@dead[id]
+
+          @dead[id] = true
+        end
+      end
+
+      # The server ended it itself.
+      def ended(id)
+        @mutex.synchronize { @dead[id] = true if @list.key?(id) }
+      end
+
+      # Whether one is accepted or may still be.
+      def live?
+        @mutex.synchronize { @list.keys.any? { |id| !@dead[id] } }
+      end
+
+      # The connection ended: each is sent again after the next hello.
+      def disconnected
+        @mutex.synchronize do
+          @accepted.clear
+          @dead.clear
+        end
+      end
+
+      # The endpoint will not connect again.
+      def close
+        @mutex.synchronize { @list.clear }
       end
 
       # Builds a command with the next id (the block gets it) and queues it for the live socket. Answers the id.
@@ -293,7 +351,7 @@ module TradersPost
     end
 
     # What one attempt to run an endpoint ended with.
-    Result = Struct.new(:code, :reason, :retry_after, :goodbye_ms, :fatal, :refused_401, :hello, keyword_init: true)
+    Result = Struct.new(:code, :reason, :retry_after, :goodbye_ms, :fatal, :refused_401, :hello, :error, keyword_init: true)
 
     # One socket: handshake, hello, subscribe, ping, silence check, renewal, close. Everything that writes runs on the one reader thread.
     class Connection
@@ -335,6 +393,8 @@ module TradersPost
       rescue *SOCKET_ERRORS => e
         @stream.emit(Notice.new(endpoint: @name, kind: :connect_failed, message: "Could not connect to the #{@name} stream: #{Stream.reason(e)}."))
         Result.new(code: nil, retry_after: @retry_after)
+      ensure
+        @subscriptions.disconnected
       end
 
       private
@@ -430,13 +490,35 @@ module TradersPost
           answered(driver, event)
         when Reauthorized
           schedule_renewal(event.expires_at)
+        when Unsubscribed
+          ended = @subscription_ids.key(event.subscription_id)
+          @subscriptions.ended(ended) if ended
         when Goodbye
           @goodbye_ms = event.reconnect_after_ms
         end
+        refused = event.is_a?(ErrorMessage) && @subscriptions.refused(event.id)
+        deliver(event)
+        stop_if_nothing_is_left(event) if refused
+      end
+
+      def stop_if_nothing_is_left(error)
+        return if @stream.subscribed?
+
+        @stream.fail!(StreamSubscriptionRefusedError.new(
+                        "the #{@name} stream: the subscription #{error.id} was refused with #{error.code}: #{error.message.to_s.sub(/\.\z/, '')}. No other subscription is live.",
+                        subscription_id: error.id, endpoint: @name
+                      ))
+      end
+
+      # A full buffer makes this wait for the consumer: that time is not the socket being silent.
+      def deliver(event)
+        started = @stream.now
         @stream.emit(event)
+        @last_seen += @stream.now - started
       end
 
       def answered(driver, event)
+        @subscriptions.accepted(event.id)
         @subscription_ids[event.id] = event.subscription_id
         send_unsubscribe(driver, event.id) if @unsubscribe_on_answer.delete(event.id)
       end
@@ -459,8 +541,12 @@ module TradersPost
 
       def schedule_renewal(expires_at)
         @renew_failures = 0
+        # `renew_before` seconds ahead of the end, but never sooner than half the time left or ten seconds from now: a session that lasts
+        # less than `renew_before` (or a client clock that runs ahead) must not be renewed in a loop.
         @renew_at = begin
-          Time.parse(expires_at) - @stream.renew_before
+          now = @stream.wall.call
+          left = Time.parse(expires_at) - now
+          now + [left - @stream.renew_before, left / 2, MIN_RENEW_WAIT].max
         rescue ArgumentError, TypeError
           nil
         end
@@ -495,7 +581,7 @@ module TradersPost
           @renew_failures = (@renew_failures || 0) + 1
           @renew_at = @stream.wall.call + [[30 * (2**(@renew_failures - 1)), MAX_RECONNECT_WAIT].min, [e.retry_after.to_f, LONGEST_RETRY_AFTER].min].max
         end
-        @stream.emit(Notice.new(endpoint: @name, kind: :renew_failed, message: "The session could not be renewed: #{Stream.reason(e)}."))
+        deliver(Notice.new(endpoint: @name, kind: :renew_failed, message: "The session could not be renewed: #{Stream.reason(e)}.", error: e))
       end
 
       def next_id(prefix)
@@ -517,16 +603,18 @@ module TradersPost
       def run
         attempt = 0
         refused = 0
+        @greeted = false # some connection of this endpoint has said hello
         until @stream.stopped?
           started = @stream.now
           result = attempt_once
           break if @stream.stopped?
 
+          @greeted = true if result.hello
           refused = 0 if result.hello
           # A refused handshake of 401 may be a ticket that ran out: one more try with a fresh session, a second refusal in a row ends it.
           if result.refused_401 && refused.zero?
             refused += 1
-            result = Result.new(retry_after: result.retry_after)
+            result = Result.new(retry_after: result.retry_after, error: result.error)
           end
           break if finish?(result)
 
@@ -537,7 +625,7 @@ module TradersPost
             break
           end
           wait = delay(result, attempt - 1)
-          @stream.emit(Notice.new(endpoint: @name, kind: :reconnecting, message: "Reconnecting to the #{@name} stream in #{wait.round(2)} seconds.", wait: wait, attempt: attempt))
+          @stream.emit(Notice.new(endpoint: @name, kind: :reconnecting, message: "Reconnecting to the #{@name} stream in #{wait.round(2)} seconds.", wait: wait, attempt: attempt, error: result.error))
           @stream.pause(wait)
         end
       rescue StandardError => e
@@ -557,10 +645,11 @@ module TradersPost
 
         Connection.new(@stream, @name, endpoint, session.subprotocol || SUBPROTOCOL, @subscriptions).run
       rescue TradersPost::Error => e
-        return Result.new(fatal: e) if Stream.final_status?(e.status)
+        # a provider that fails a stream that never connected ends it: once connected it is retried, like any other failure to connect
+        return Result.new(fatal: e) if Stream.final_status?(e.status) || (!@greeted && e.is_a?(TokenProviderError))
 
-        @stream.emit(Notice.new(endpoint: @name, kind: :session_failed, message: "A new session could not be opened: #{Stream.reason(e)}."))
-        Result.new(retry_after: e.retry_after)
+        @stream.emit(Notice.new(endpoint: @name, kind: :session_failed, message: "A new session could not be opened: #{Stream.reason(e)}.", error: e))
+        Result.new(retry_after: e.retry_after, error: e)
       end
 
       # The session has no address for this endpoint. For `trading` that is a token without `stream:trading`, or a session none of whose
@@ -586,9 +675,11 @@ module TradersPost
         return false if code.nil?
 
         action = action_for(code)
+        @subscriptions.close if action == :stop
         @stream.emit(Closed.new(endpoint: @name, code: code, reason: result.reason, action: action))
         if action == :fatal
-          @stream.fail!(StreamClosedError.new("the #{@name} stream was closed by the server with #{code} (#{result.reason})", close_code: code, endpoint: @name))
+          error = code == 4409 ? StreamReplacedError : StreamClosedError
+          @stream.fail!(error.new("the #{@name} stream was closed by the server with #{code} (#{result.reason})", close_code: code, endpoint: @name))
         end
         action != :reconnect
       end
@@ -596,7 +687,7 @@ module TradersPost
       def action_for(code)
         return :fatal if FATAL_CODES.include?(code)
         return :stop if code == 4410
-        return(@stream.reconnect_replaced ? :reconnect : :stop) if code == 4409
+        return(@stream.reconnect_replaced ? :reconnect : :fatal) if code == 4409
 
         :reconnect
       end
@@ -626,7 +717,7 @@ module TradersPost
     # @param trading [true, Hash, nil] `true` for orders and positions of every account, or `{ channels:, accounts:, asset_classes:, events: }`
     # @param buffer [Integer] events held between the sockets and the consumer
     # @param overflow [:block, :drop_oldest] what a full buffer does
-    # @param reconnect_replaced [Boolean] reconnect after close `4409`, which another connection of yours caused
+    # @param reconnect_replaced [Boolean] reconnect after close `4409`, which another connection of yours caused, instead of raising {StreamReplacedError}
     # @param ping_interval [Numeric] seconds between pings
     # @param silence_limit [Numeric] seconds without any data before a socket is dropped and reconnected
     # @param renew_before [Numeric] seconds before the session ends to send `reauthorize`
@@ -758,6 +849,11 @@ module TradersPost
 
     def emit(event)
       @queue.push(event)
+    end
+
+    # Whether any subscription of any endpoint is accepted or waiting for its answer.
+    def subscribed?
+      @runners.each_value.any? { |runner| runner.subscriptions.live? }
     end
 
     # The session for an endpoint: one request for the stream. A session holds a ticket for each endpoint, so the second endpoint asking

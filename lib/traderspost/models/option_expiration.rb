@@ -22,7 +22,7 @@ module TradersPost
     # zero_dte, daily, weekly, monthly, end_of_month, quarterly or leaps, judged by calendar.
     attr_accessor :type
 
-    # How many days from today the contract expires.
+    # Calendar days from today in New York to the date: 0 expires today.
     attr_accessor :days_to_expiration
 
     # The option roots listed on that date: an index has several (SPX on its monthly cycle, SPXW otherwise).

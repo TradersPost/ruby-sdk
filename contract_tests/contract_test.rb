@@ -11,6 +11,7 @@ require 'net/http'
 require 'openssl'
 require 'socket'
 require 'tempfile'
+require 'timeout'
 require 'uri'
 require 'traderspost'
 
@@ -55,6 +56,13 @@ class ContractTest < Minitest::Test
     assert_equal 'page2', seen[1]['query']['cursor']
   end
 
+  def test_enumerating_list_all_again_starts_from_the_first_page
+    walk = client(TOKEN).strategies.list_all(limit: 1)
+
+    assert_equal walk.map(&:name), walk.map(&:name)
+    assert_equal([nil, 'page2', nil, 'page2'], mock('/__requests').map { |request| request['query']['cursor'] })
+  end
+
   def test_list_all_stops_early_when_only_the_first_items_are_asked_for
     first = client(TOKEN).strategies.list_all(limit: 1).first(1)
 
@@ -82,6 +90,29 @@ class ContractTest < Minitest::Test
     keys = mock('/__requests').map { |r| r['headers']['idempotency-key'] }
     assert(keys.all? { |key| key =~ /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/ })
     assert_equal 2, keys.uniq.length
+  end
+
+  def test_a_write_answered_idempotency_in_progress_has_an_unknown_outcome_and_names_its_key
+    strategies = client(TOKEN).strategies
+
+    %w[a409 b409].each do |suffix|
+      id = "00000000-0000-0000-0000-00000000#{suffix}"
+      error = assert_raises(TradersPost::ConflictError) { strategies.enable(id, idempotency_key: 'key-123') }
+
+      assert_equal 'idempotency_in_progress', error.code, suffix
+      assert_equal true, error.outcome_unknown?, suffix
+      assert_equal false, error.retryable?, suffix
+      assert_equal 'key-123', error.idempotency_key, suffix
+    end
+
+    pending = '00000000-0000-0000-0000-00000000a409'
+    [
+      -> { strategies.preview_enable(pending) },
+      -> { strategies.get(pending) },
+      -> { strategies.enable('00000000-0000-0000-0000-000000000409') }
+    ].each do |call|
+      assert_equal false, assert_raises(TradersPost::ConflictError, &call).outcome_unknown?
+    end
   end
 
   def test_preview_enable_answers_the_preview_and_sends_dry_run
@@ -114,6 +145,82 @@ class ContractTest < Minitest::Test
     assert_equal 2, sent.length
     assert_nil sent[0].options[:headers][:'Idempotency-Key'], 'a preview needs no key'
     refute_nil sent[1].options[:headers][:'Idempotency-Key']
+  end
+
+  def test_a_write_answered_with_a_2xx_that_cannot_be_read_has_an_unknown_outcome_and_its_key
+    { 'HTML' => ['text/html', '<html>Bad gateway</html>'], 'truncated JSON' => ['application/json', '{"dry_run":false,"result":{'],
+      'an empty body' => ['application/json', ''], 'another shape' => ['application/json', '{}'] }.each do |what, (type, body)|
+      strategies = answering(200, type, body).strategies
+      error = assert_raises(TradersPost::Error, what) { strategies.enable(ID, idempotency_key: 'signal-1') }
+
+      assert_equal true, error.outcome_unknown?, what
+      assert_equal false, error.retryable?, what
+      assert_equal 'signal-1', error.idempotency_key, what
+    end
+  end
+
+  def test_a_read_or_a_preview_answered_with_an_unreadable_2xx_has_no_unknown_outcome
+    client = answering(200, 'text/html', '<html></html>')
+
+    refute assert_raises(TradersPost::DecodeError) { client.account.get }.outcome_unknown?
+    refute assert_raises(TradersPost::DecodeError) { client.strategies.preview_enable(ID) }.outcome_unknown?
+  end
+
+  def test_a_write_cancelled_by_an_error_raised_into_it_has_an_unknown_outcome_and_its_key
+    cancel = Class.new(StandardError)
+    client = TradersPost::Client.new(TOKEN, http_client: ->(_) { raise cancel, 'stop' })
+    error = assert_raises(TradersPost::ConnectionError) { client.strategies.enable(ID, idempotency_key: 'signal-1') }
+
+    assert_equal true, error.outcome_unknown?
+    assert_equal false, error.retryable?
+    assert_equal 'signal-1', error.idempotency_key
+    assert_instance_of cancel, error.cause
+    assert_raises(cancel) { client.account.get }
+  end
+
+  def test_an_interrupt_of_a_sent_write_goes_on_as_it_is_with_the_key_and_the_unknown_outcome
+    [Interrupt.new, Class.new(Exception).new('stop')].each do |raised|
+      client = TradersPost::Client.new(TOKEN, http_client: ->(_) { raise raised })
+      caught = begin
+        client.strategies.enable(ID, idempotency_key: 'signal-1')
+      rescue Exception => e
+        e
+      end
+
+      assert_same raised, caught
+      assert_equal 'signal-1', caught.idempotency_key
+      assert_equal true, caught.outcome_unknown?
+    end
+  end
+
+  def test_an_interrupt_of_a_read_or_a_preview_is_left_alone
+    client = TradersPost::Client.new(TOKEN, http_client: ->(_) { raise Interrupt })
+
+    [-> { client.account.get }, -> { client.strategies.preview_enable(ID) }].each do |call|
+      refute_respond_to assert_raises(Interrupt, &call), :outcome_unknown?
+    end
+  end
+
+  def test_an_interrupt_while_the_answer_of_a_write_is_read_carries_the_key_too
+    response = Typhoeus::Response.new(mock: true, code: 200, body: '{}', headers: { 'Content-Type' => 'application/json' })
+    response.define_singleton_method(:body) { raise Interrupt }
+    client = TradersPost::Client.new(TOKEN, http_client: ->(_) { response })
+    error = assert_raises(Interrupt) { client.strategies.enable(ID, idempotency_key: 'signal-1') }
+
+    assert_equal 'signal-1', error.idempotency_key
+  end
+
+  def test_a_timeout_around_a_write_still_times_out
+    client = TradersPost::Client.new(TOKEN, http_client: ->(_) { Thread.stop })
+    error = assert_raises(Timeout::Error) { Timeout.timeout(0.05) { client.strategies.enable(ID, idempotency_key: 'signal-1') } }
+
+    # Ruby raises a new Timeout::Error around what was raised into the call; from 3.3 that one is its cause.
+    assert_equal 'signal-1', error.cause.idempotency_key if error.cause
+  end
+
+  def answering(status, type, body)
+    http = ->(_) { Typhoeus::Response.new(mock: true, code: status, body: body, headers: { 'Content-Type' => type }) }
+    TradersPost::Client.new(TOKEN, http_client: http)
   end
 
   def test_an_unknown_keyword_names_the_valid_ones
@@ -314,10 +421,10 @@ class ContractTest < Minitest::Test
   def test_tls_and_proxy_options_reach_the_request_and_the_checks_are_always_on
     sent = []
     http_client = ->(request) { sent << request && account_response }
-    TradersPost::Client.new(TOKEN, http_client: http_client, ca_file: '/etc/ca.pem', proxy: 'http://proxy:3128').account.get
+    TradersPost::Client.new(TOKEN, http_client: http_client, ca_file: __FILE__, proxy: 'http://proxy:3128').account.get
 
     options = sent.first.options
-    assert_equal '/etc/ca.pem', options[:cainfo]
+    assert_equal __FILE__, options[:cainfo]
     assert_equal 'http://proxy:3128', options[:proxy]
     assert_equal true, options[:ssl_verifypeer]
     assert_equal 2, options[:ssl_verifyhost]
@@ -413,6 +520,18 @@ class ContractTest < Minitest::Test
     assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new('') }
   ensure
     ENV['TRADERSPOST_TOKEN'] = previous unless previous.nil?
+  end
+
+  def test_a_token_with_a_line_break_is_trimmed_or_refused_and_no_error_repeats_it
+    listener = TCPServer.new('127.0.0.1', 0)
+    base_url = "http://127.0.0.1:#{listener.addr[1]}"
+    listener.close
+
+    # a token read from a file ends in a line break: trimmed, so the call reaches the closed port
+    error = assert_raises(TradersPost::ConnectionError) { TradersPost::Client.new("tp_secret\n", base_url: base_url).account.get }
+    refute_includes error.full_message, 'tp_secret'
+    error = assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new("tp_secret\r\nX-Injected: 1", base_url: base_url) }
+    refute_includes error.full_message, 'tp_secret'
   end
 
   def test_the_token_is_read_from_the_environment
@@ -920,6 +1039,154 @@ class ContractTest < Minitest::Test
   ensure
     acceptor&.kill
     server&.close
+  end
+
+  ACCOUNT_BODY = '{"id":"9a4c2e17-3d58-4b60-a1f9-7c0e5d8b3a26","name":"Wage Capital","is_active":true,"timezone":"America/New_York"}'
+
+  def stubbed(status: 200, body: ACCOUNT_BODY, sent: [])
+    lambda do |request|
+      sent << request
+      Typhoeus::Response.new(mock: true, code: status, body: body, headers: { 'Content-Type' => 'application/json' })
+    end
+  end
+
+  def without_env_token
+    before = ENV.delete('TRADERSPOST_TOKEN')
+    yield
+  ensure
+    ENV['TRADERSPOST_TOKEN'] = before unless before.nil?
+  end
+
+  def test_the_token_provider_is_called_before_every_request_and_nothing_is_cached
+    sent = []
+    calls = 0
+    client = TradersPost::Client.new(token_provider: -> { "access-#{calls += 1}" }, http_client: stubbed(sent: sent))
+
+    assert_equal 0, calls
+    2.times { client.account.get }
+    assert_equal(['Bearer access-1', 'Bearer access-2'], sent.map { |request| request.options[:headers]['Authorization'] })
+  end
+
+  def test_a_nil_member_of_an_order_is_sent_like_one_left_out_and_a_setting_keeps_its_nil
+    bodies = []
+    http = lambda do |request|
+      bodies << request.options[:body].to_s
+      Typhoeus::Response.new(mock: true, code: 500, body: '{}', headers: { 'Content-Type' => 'application/json' })
+    end
+    client = TradersPost::Client.new('t', http_client: http)
+    left = { symbol: 'AAPL', side: 'buy', order_type: 'market', quantity: '1' }
+    calls = [
+      -> { client.orders.create('acct', TradersPost::CreateOrderInput.new(left)) },
+      -> { client.orders.create('acct', TradersPost::CreateOrderInput.new(left.merge(limit_price: nil))) },
+      -> { client.orders.modify('acct', 'ord', TradersPost::ModifyOrderInput.new(stop_price: nil)) },
+      -> { client.strategies.update('st', TradersPost::UpdateStrategyInput.new(quantity: nil)) },
+    ]
+    calls.each { |call| assert_raises(TradersPost::ServerError) { call.call } }
+
+    assert_equal bodies[0], bodies[1]
+    refute_includes bodies[2], 'stop_price'
+    assert_includes bodies[3], '"quantity":null'
+  end
+
+  def test_a_token_and_a_provider_are_refused_and_so_is_neither
+    without_env_token do
+      assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new('t', token_provider: -> { 'p' }) }
+      assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new }
+      assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new(token_provider: 'not callable') }
+    end
+  end
+
+  def test_a_provider_wins_over_the_environment
+    sent = []
+    before = ENV['TRADERSPOST_TOKEN']
+    ENV['TRADERSPOST_TOKEN'] = 'from-env'
+    TradersPost::Client.new(token_provider: -> { 'provided' }, http_client: stubbed(sent: sent)).account.get
+    TradersPost::Client.from_env(token_provider: -> { 'provided' }, http_client: stubbed(sent: sent)).account.get
+
+    assert_equal(['Bearer provided'] * 2, sent.map { |request| request.options[:headers]['Authorization'] })
+  ensure
+    ENV['TRADERSPOST_TOKEN'] = before
+  end
+
+  def test_a_provider_failure_sends_nothing_and_is_never_unknown
+    order = TradersPost::CreateOrderInput.new(symbol: 'AAPL', side: 'buy', order_type: 'market', quantity: '1')
+    [-> { raise 'the refresh failed' }, -> { '' }, -> {}, -> { "SECRET\r\nX: 1" }].each do |provider|
+      sent = []
+      client = TradersPost::Client.new(token_provider: provider, http_client: stubbed(sent: sent))
+      error = assert_raises(TradersPost::TokenProviderError) { client.orders.create(ID, order) }
+
+      assert_kind_of TradersPost::ConfigurationError, error
+      refute error.outcome_unknown?
+      refute_includes error.message, 'SECRET'
+      assert_empty sent
+    end
+  end
+
+  def test_nothing_printed_shows_the_token
+    client = TradersPost::Client.new('SECRET-token')
+
+    [client, client.orders, client.streaming, client.with_response].each { |object| refute_includes object.inspect, 'SECRET' }
+  end
+
+  def test_an_answer_that_says_unknown_is_believed_on_any_status_of_a_write_and_never_of_a_preview
+    [400, 409, 422, 429, 500, 503].each do |status|
+      client = TradersPost::Client.new(TOKEN, http_client: stubbed(status: status, body: '{"outcome_unknown":true}'))
+      error = assert_raises(TradersPost::ApiError) { client.strategies.enable(ID) }
+
+      assert error.outcome_unknown?, status.to_s
+      refute error.retryable?, status.to_s
+      preview = assert_raises(TradersPost::ApiError) { client.strategies.preview_enable(ID) }
+      refute preview.outcome_unknown?, status.to_s
+      read = assert_raises(TradersPost::ApiError) { client.account.get }
+      refute read.outcome_unknown?, status.to_s
+    end
+  end
+
+  def test_an_empty_path_id_is_refused_before_anything_is_sent
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+
+    [-> { client.orders.get(ID, '') }, -> { client.orders.cancel(ID, '') }, -> { client.orders.cancel_all('') }].each do |call|
+      assert_includes assert_raises(TradersPost::InvalidArgumentError, &call).message, 'empty'
+    end
+    assert_empty sent
+  end
+
+  def test_modify_takes_the_input_as_create_does_or_as_body
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(status: 422, body: '{}', sent: sent))
+    input = TradersPost::ModifyOrderInput.new(limit_price: '21005')
+
+    assert_raises(TradersPost::ValidationError) { client.orders.modify(ID, ID, input) }
+    assert_raises(TradersPost::ValidationError) { client.orders.modify(ID, ID, body: input) }
+    assert_raises(TradersPost::ValidationError) { client.orders.preview_modify(ID, ID, input) }
+    assert_equal(['{"limit_price":"21005"}'] * 3, sent.map { |request| request.options[:body] })
+    assert_raises(TradersPost::InvalidArgumentError) { client.orders.modify(ID, ID, input, body: input) }
+    assert_equal 3, sent.size
+  end
+
+  def test_a_method_shows_its_real_parameters
+    parameters = TradersPost::Client.new(TOKEN).orders.method(:modify).parameters
+
+    assert_equal %i[id order_id input idempotency_key body request_options], parameters.reject { |type, _| type == :keyrest }.map(&:last)
+  end
+
+  def test_a_model_writes_its_times_as_rfc_3339_in_json
+    order = TradersPost::Order.build_from_hash(id: ID, created_at: '2026-12-22T05:35:28.125Z', filled_at: '2026-12-22T05:35:28Z')
+    json = JSON.parse(order.to_json)
+
+    assert_equal '2026-12-22T05:35:28.125000Z', json['created_at']
+    assert_equal '2026-12-22T05:35:28Z', json['filled_at']
+    assert_equal json, JSON.parse(JSON.generate([order])).first
+    assert_instance_of Time, order.to_h[:created_at]
+  end
+
+  def test_an_empty_ca_file_is_unset_and_a_missing_one_is_refused
+    TradersPost::Client.new(TOKEN, ca_file: '')
+    TradersPost::OAuth.new(ca_file: '')
+
+    assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new(TOKEN, ca_file: '/no/such/ca.pem') }
+    assert_raises(TradersPost::ConfigurationError) { TradersPost::OAuth.new(ca_file: '/no/such/ca.pem') }
   end
 
   private

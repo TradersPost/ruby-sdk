@@ -62,6 +62,16 @@ class LoadTest < Minitest::Test
     assert_equal '1', IO.popen([RbConfig.ruby, '-w', *INCLUDES.flat_map { |dir| ['-I', dir] }, '-e', script], err: %i[child out], &:read).strip
   end
 
+  # Ruby's bundled gems are not on the load path under Bundler unless a gem declares them.
+  def test_the_gemspec_declares_every_bundled_gem_the_library_requires
+    path = File.expand_path('../traderspost.gemspec', __dir__)
+    skip 'no gemspec beside the tests' unless File.exist?(path)
+
+    declared = File.read(path).scan(/add_runtime_dependency '([^']+)'/).flatten
+
+    assert_empty %w[bigdecimal logger typhoeus] - declared
+  end
+
   # The models read a timestamp with Time.iso8601 and fall back to Time.parse for what is not ISO 8601, the same value either way.
   def model_base
     TradersPost.const_get(:ApiModelBase)

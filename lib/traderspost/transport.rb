@@ -12,16 +12,24 @@ module TradersPost
     ADVISED_STATUSES = [429, 502, 503, 504].freeze
     # The thread-local key of the metadata of the last successful answer, read by {Client#with_response}.
     LAST_RESPONSE = :traderspost_last_response
+    # The thread-local key of the Idempotency-Key of the last write that was applied (not a preview), for {Unwrapping}.
+    LAST_WRITE_KEY = :traderspost_last_write_key
     ResponseInfo = Struct.new(:status, :headers, :request_id, :retry_after)
     REQUEST_ID_HEADERS = %w[X-Request-Id Request-Id X-Correlation-Id].freeze
     UNTRUSTED = %i[ssl_cacert ssl_cacert_badfile ssl_certproblem peer_failed_verification].freeze
 
-    def initialize(config, http_client:, user_agent:, proxy: nil)
+    def initialize(config, http_client:, user_agent:, proxy: nil, token_source: nil)
       super(config)
+      @token_source = token_source
       @http_client = http_client
       @proxy = proxy
       @user_agent = user_agent
       @default_headers['User-Agent'] = user_agent
+    end
+
+    # The configuration holds the token, so it is left out of anything printed.
+    def inspect
+      "#<#{self.class.name}>"
     end
 
     # The generated method with the Idempotency-Key of a write and the errors added. A call is sent once: this class never retries, the
@@ -29,6 +37,7 @@ module TradersPost
     def call_api(http_method, path, opts = {})
       headers = (opts[:header_params] || {}).dup
       per_call = RequestOptions.build(opts[:request_options])
+      require_ids(path)
 
       write = WRITES.include?(http_method.to_s.upcase)
       broker_write = opts[:broker_write] == true
@@ -43,22 +52,34 @@ module TradersPost
       given = headers.find { |name, _| name.to_s.casecmp?('idempotency-key') }
       headers[:'Idempotency-Key'] = SecureRandom.uuid if write && !preview && given.nil?
       key = (given ? given[1] : headers[:'Idempotency-Key']).to_s if write && !preview
+      applies = write && !preview
+      # Asked once for this request, before anything is sent: a failure is not an unknown outcome.
+      token = @token_source&.token
+      Thread.current[LAST_WRITE_KEY] = key
 
       opts = opts.merge(header_params: headers)
+      opts = opts.merge(body: without_nils(opts[:body])) if broker_write && opts[:body].is_a?(String)
       request = build_request(http_method, path, opts)
       per_call.apply(request)
-      response = perform(request)
+      request.options[:headers]['Authorization'] = "Bearer #{token}" unless token.nil?
+      sent = true
+      response = applies ? perform_write(request) : perform(request)
       # An answer cut by the timeout or a broken connection after its status line is no answer, whatever status it began with.
       status = incomplete?(response) ? 0 : response.code.to_i
       per_call.notify(response_info(response, status)) if status.positive?
 
-      return decode(response, status, opts[:return_type]) if status.between?(200, 299)
+      return decode(response, status, opts[:return_type], applies) if status.between?(200, 299)
 
       error = error_for(response, status)
-      error.retryable, error.outcome_unknown = advise(error, response, write, broker_write, applies: write && !preview)
+      error.retryable, error.outcome_unknown = advise(error, response, write, broker_write, applies: applies)
       raise error
     rescue Error => e
       e.idempotency_key ||= key if key
+      raise
+    rescue StandardError
+      raise
+    rescue Exception => e # an Interrupt, a kill signal, the exit of a Timeout: noted and passed on as it is
+      mark_unknown(e, key) if sent && applies
       raise
     end
 
@@ -75,16 +96,57 @@ module TradersPost
 
     private
 
+    # The body of an order without its null members: a member set to nil and one left unset are the same order, so a repeat with its
+    # idempotency key sends the same bytes. (In a strategy setting nil does say something, and those calls are not at a broker.)
+    def without_nils(body)
+      JSON.generate(drop_nils(JSON.parse(body)))
+    end
+
+    def drop_nils(value)
+      case value
+      when Hash then value.each_with_object({}) { |(name, member), kept| kept[name] = drop_nils(member) unless member.nil? }
+      when Array then value.map { |member| drop_nils(member) }
+      else value
+      end
+    end
+
+    # An empty id would call another route: `DELETE .../orders/` is not the cancel of one order.
+    def require_ids(path)
+      raise InvalidArgumentError, 'An id in the path of this call is empty.' if path.split('/', -1).drop(1).any?(&:empty?)
+    end
+
     def perform(request)
       @http_client ? @http_client.call(request) : request.run
+    end
+
+    # A write whose answer is never read because an error was raised into the call (a cancellation by `Thread#raise`, a
+    # `Timeout.timeout` with a StandardError class) may have been applied. Anything that is not a StandardError (`Interrupt`, a signal)
+    # goes on as it is, with {#mark_unknown}.
+    def perform_write(request)
+      perform(request)
+    rescue Error
+      raise
+    rescue StandardError => e
+      error = ConnectionError.new("The call was cut off by #{e.class.name || 'an error'} before its answer was read.")
+      error.outcome_unknown = true
+      raise error
+    end
+
+    # Gives an exception that is not this gem's, and must stay what it is, the two readers an {Error} of a cut off write has.
+    def mark_unknown(exception, key)
+      return if exception.frozen?
+
+      exception.define_singleton_method(:idempotency_key) { key }
+      exception.define_singleton_method(:outcome_unknown?) { true }
     end
 
     def response_info(response, status)
       ResponseInfo.new(status, (response.headers || {}).to_h, header(response, 'X-Request-Id') || request_id(response), parse_retry_after(header(response, 'Retry-After')))
     end
 
-    def decode(response, status, return_type)
+    def decode(response, status, return_type, applies)
       data = return_type ? deserialize(response, return_type) : nil
+      raise 'it is empty' if applies && return_type && data.nil?
 
       Thread.current[LAST_RESPONSE] = ResponseInfo.new(status, (response.headers || {}).to_h, header(response, 'X-Request-Id'), parse_retry_after(header(response, 'Retry-After')))
 
@@ -92,7 +154,9 @@ module TradersPost
     rescue StandardError => e
       raise if e.is_a?(Error)
 
-      raise DecodeError.new("The answer could not be read: #{e.message[0, 200]}", status: status, request_id: header(response, 'X-Request-Id'))
+      error = DecodeError.new("The answer could not be read: #{e.message[0, 200]}", status: status, request_id: header(response, 'X-Request-Id'))
+      error.outcome_unknown = applies
+      raise error
     end
 
     # The advice of {Error#retryable?} and {Error#outcome_unknown?}, from one place (nothing here repeats a call): `[retryable, unknown]`,
@@ -103,8 +167,16 @@ module TradersPost
     # is not safe to repeat: no answer after the request was sent, a bare 502, 503 or 504, a 408; for an order or position write any 5xx (500 included, a 503 with Retry-After too) and a 408.
     def advise(error, response, write, broker_write, applies:)
       retryable = safe_to_repeat?(error, response, write, broker_write)
+      # What the answer to a write says is believed on any status; a preview applies nothing.
+      return [false, true] if applies && (body_hash(response)['outcome_unknown'] == true || key_in_progress?(error, response))
+
       unknown = applies && !retryable && (error.status.nil? ? !unsent?(response) : unknown_status?(error.status, broker_write))
       [retryable, unknown]
+    end
+
+    # A key in progress or kept (409) does not say whether the first call was applied.
+    def key_in_progress?(error, response)
+      error.status == 409 && body_hash(response)['code'] == 'idempotency_in_progress'
     end
 
     # A status that leaves a write's outcome unknown: 408, 502, 503 and 504; for an order or position write any 5xx too.
@@ -239,9 +311,10 @@ module TradersPost
         nil
       end
 
-      return nil if seconds.nil? || !seconds.finite? || seconds.negative?
+      return nil if seconds.nil? || seconds.to_f.nan? || seconds.negative?
 
-      seconds.to_f
+      # Ten years at most: a larger number is a mistake or an attack, and a Float that large is not a time.
+      [seconds.to_f, 315_360_000.0].min
     end
   end
 end

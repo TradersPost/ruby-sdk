@@ -6,12 +6,14 @@ module TradersPost
   # What the generated models are given on load. Not part of the public API.
   module ModelExtensions
     # The members that are set, by their wire names.
+    # The times of the members are Time objects here, as the readers answer them; {#to_json} writes them as the API does.
     def to_h
       to_hash
     end
 
+    # The members by their wire names, times as RFC 3339 with their fraction of a second.
     def to_json(*args)
-      JSON.generate(to_hash, *args)
+      JSON.generate(wire(to_hash), *args)
     end
 
     # `#<TradersPost::Strategy id="..." name="Momentum">`: the members that are set, nothing else.
@@ -22,6 +24,17 @@ module TradersPost
       end
 
       "#<#{self.class.name}#{members.join}>"
+    end
+
+    private
+
+    def wire(value)
+      case value
+      when Time then value.iso8601(value.subsec.zero? ? 0 : 6)
+      when Hash then value.transform_values { |inner| wire(inner) }
+      when Array then value.map { |inner| wire(inner) }
+      else value
+      end
     end
   end
 

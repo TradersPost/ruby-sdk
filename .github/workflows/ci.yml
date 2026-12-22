@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.1', '3.3', '3.4']
+        ruby: ['3.1', '3.3', '3.4', '4.0']
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
@@ -68,6 +68,7 @@ jobs:
           }
           test -n "$CONTRACT_BASE_URL"
           strict ruby -w -I lib -I contract_tests contract_tests/contract_test.rb
+          strict ruby -w -I lib -I contract_tests contract_tests/oauth_contract_test.rb
       - name: The streaming tests run against a fake gateway, with websocket-driver installed
         timeout-minutes: 5
         run: |
@@ -80,6 +81,28 @@ jobs:
             if grep 'warning:' warn.log | grep -v '/gems/'; then echo 'warnings from the gem or its tests' >&2; return 1; fi
           }
           strict ruby -w -I lib -I contract_tests contract_tests/stream_test.rb
+      - name: The load and OAuth unit tests run (no mock)
+        timeout-minutes: 5
+        run: |
+          # Ruby warnings fail the step when they come from this gem (its lib/ or its tests); a warning from an installed gem
+          # (a path under /gems/) is reported but not ours to fix.
+          strict() {
+            "$@" 2>warn.log && status=0 || status=$?
+            cat warn.log >&2
+            test "$status" -eq 0 || return "$status"
+            if grep 'warning:' warn.log | grep -v '/gems/'; then echo 'warnings from the gem or its tests' >&2; return 1; fi
+          }
+          strict ruby -w -I lib -I contract_tests contract_tests/load_test.rb
+          strict ruby -w -I lib -I contract_tests contract_tests/oauth_test.rb
+      - name: A new Bundler project loads the gem with nothing else in its Gemfile
+        timeout-minutes: 5
+        run: |
+          app="$RUNNER_TEMP/app"
+          mkdir -p "$app"
+          printf "source 'https://rubygems.org'\ngem 'traderspost', path: '%s'\n" "$GITHUB_WORKSPACE" > "$app/Gemfile"
+          cd "$app"
+          bundle install
+          bundle exec ruby -e 'require "traderspost"; puts TradersPost::Client.new("token").class'
       - name: The gem builds
         timeout-minutes: 5
         run: gem build --strict traderspost.gemspec

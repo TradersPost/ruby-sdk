@@ -8,7 +8,7 @@ read and change your account, strategies, subscriptions, orders and positions fr
 | Package | gem `traderspost` (`require 'traderspost'`) |
 | Requires | Ruby 3.1 or newer |
 | API | `https://api.traderspost.io`, version 1 (`/v1`) |
-| Status | **Preview.** Version 0.3.1 is published to RubyGems. |
+| Status | **Preview.** Version 0.4.0 is published to RubyGems. |
 
 ## Install
 
@@ -28,7 +28,7 @@ Or install it directly: `gem install traderspost`. The library is loaded with `r
 gem 'websocket-driver', '~> 0.7'
 ```
 
-Without Bundler: `gem install websocket-driver`. If it is missing, `client.stream` raises `TradersPost::StreamDependencyError` with this line in its message. The gem needs no other extra gem, `bigdecimal` included: decimals are strings and are never parsed.
+Without Bundler: `gem install websocket-driver`. If it is missing, `client.stream` raises `TradersPost::StreamDependencyError` with this line in its message. The gem declares everything else it needs (`typhoeus`, and `bigdecimal` and `logger`, which Ruby no longer loads under Bundler unless a gem declares them), so `websocket-driver` is the only line to add.
 
 ## Authentication
 
@@ -46,6 +46,149 @@ and no call ever sends an empty bearer.
 development or staging host, or the token goes to production. The only environment variable the client reads for its
 settings is `TRADERSPOST_TOKEN`: no variable changes the address, so a stray one cannot send your token to another server.
 A token without `write:trading:live` cannot place a live order whatever the address.
+
+## Sign in with OAuth
+
+An app that acts for other people asks each person to approve it instead of asking for their tokens: the OAuth 2.1 authorization code
+flow with PKCE (`S256`), which the API supports with refresh tokens and apps that register themselves. The result is an OAuth access
+token for [Authentication](#authentication): the account of the person who approved, and the scopes they approved.
+`TradersPost::OAuth` has one call for each step and needs neither a token nor a client. It sends nothing for the steps that need no server.
+
+1. **Make the helpers** with your app: `TradersPost::OAuth.new(client_id: ...)`. An app is a client id you registered (`oauth.register(name:, redirect_uris:)`), or the
+   `https` address of a file it hosts (`TradersPost::OAuth::ClientMetadataDocument` writes it). A server other than production says where its sign-in
+   page is: read it with `oauth.discover` and give it to the helpers with `oauth.with_metadata(metadata)`. Reading it checks that
+   the server's `issuer` is exactly the address you asked, character for character. The helpers use `https` for every address; plain
+   `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`.
+2. **Build the authorization request** with `oauth.new_authorization_request(redirect_uri:, scopes:)`: the address to send the person to, the redirect address you
+   registered, and the scopes you ask for (`TradersPost::Scope` and `TradersPost::Scope.defaults`; leave them out and the request names none, which the API reads as the
+   two read scopes only; the helpers' default set, which you pass yourself, is read, configuration, paper trading and the two streams,
+   never live trading). It returns `url`, `state` and `code_verifier`. Keep the state and the
+   code verifier on your server, in the person's session, **never in the address or the browser**.
+3. **Send the person to the address.** They sign in to TradersPost and approve or refuse.
+4. **Read the redirect** with `TradersPost::OAuth.parse_callback(callback_url, state:, issuer:)`: it gives the code only when the state is the one you kept and the answer
+   comes from the authorization server you asked (the `iss` of RFC 9207). A redirect that repeats `state`, `iss` or `code` is refused.
+   When the person said no, or anything is wrong, it raises `TradersPost::OAuthError`, and the code is not used.
+5. **Trade the code for tokens** with `oauth.exchange(code:, redirect_uri:, code_verifier:)` and the code verifier. A code works once: using it twice is an
+   `invalid_grant` that also revokes the tokens it gave. If the call ends in a connection or timeout error, the server may already have
+   spent the code: start the sign-in again rather than send it twice.
+6. **Use the access token** as the token of the client, where you would pass a personal API token ([Authentication](#authentication)).
+7. **Renew it** with `oauth.refresh(refresh_token:)` before it ends (`tokens.expired?(margin)`, the margin in seconds says when). The refresh token changes at each renewal:
+   **store the new one**, and keep the tokens like passwords. A renewal may ask for fewer scopes than the approval gave, never more.
+   After a connection or timeout error the old refresh token may already be spent, and sending a spent one again revokes the whole
+   grant: if the renewal fails that way, sign the person in again instead of retrying with it.
+   A program that renews by itself (a token provider) therefore forgets the refresh token before it sends it, and keeps the new tokens in
+   memory before it stores them, so a failure of either step never sends a spent token.
+
+The tokens come back as `TradersPost::OAuth::TokenSet`. The SDK does not store them, does not renew them by itself and does not listen for the
+redirect: your app does, in the way its kind of app does it (a web page, a command line tool on a loopback address, a private-use
+address scheme on a phone). Printing a `TradersPost::OAuth::TokenSet` or turning it into JSON (`json_encode`, `JSON.stringify`) leaves the
+tokens out on purpose, so store the access token, the refresh token, the expiry and the scopes yourself
+(in an encrypted store, like a password) and rebuild the `TradersPost::OAuth::TokenSet` from them with `TradersPost::OAuth::TokenSet.new(access_token:, refresh_token:, scopes:, expires_at:)`.
+
+**A server-side app with a secret** (a confidential app) passes it to the helpers (`client_secret:` (sent in the body; add `client_auth: :client_secret_basic` for HTTP Basic)), which send it in the body of the
+token request, or as HTTP Basic when you choose that: never both. Keep the secret out of source control, as for a token. A public app (a program people
+install, a single-page app) has no secret and relies on PKCE.
+
+**Errors.** Every refusal of an OAuth endpoint is `TradersPost::OAuthError`, and it is not an error of a call of the API. It carries
+`code`, `description`, `status`, `retry_after` and `challenge`: `invalid_grant` (a code or refresh token that is used, expired or revoked: sign the person in again),
+`invalid_client` (a wrong secret), `invalid_scope`, `invalid_target`, and `temporarily_unavailable` with the wait it asks for when the
+token endpoint's limit of 30 requests a minute for each app and address is passed. A server that cannot be reached is the connection or
+timeout error of the SDK, as for any call. The helpers never follow a redirect, because a token request carries a secret: an answer that is
+a redirect is a `bad_response`. If you give the helpers your own HTTP client, it must not follow redirects either.
+
+```ruby
+# frozen_string_literal: true
+
+# The sign-in of an app, step by step, against a stand-in server: the credentials are made up and nothing leaves this program.
+# In your app, leave out http_client:, keep the state and the code verifier in the person's session between steps 2 and 4, and send the
+# person to request.url.
+# Run: ruby examples/oauth.rb
+require 'json'
+require 'uri'
+require 'traderspost'
+
+REDIRECT_URI = 'https://app.example/callback'
+ISSUER = 'https://api.traderspost.io'
+
+# Answers the token endpoint like the real one: a code works for the first token, a refresh token renews it.
+fake_server = lambda do |request|
+  form = URI.decode_www_form(request.options[:body].to_s).to_h
+  body = { access_token: "access-for-#{form['grant_type']}", token_type: 'Bearer', expires_in: 3600, refresh_token: 'fake-refresh-token',
+           scope: TradersPost::Scope.defaults.join(' ') }
+  Typhoeus::Response.new(code: 200, body: JSON.generate(body), return_code: :ok)
+end
+
+# 1. Make the helpers with your app. They need no token and no client.
+oauth = TradersPost::OAuth.new(client_id: 'my-app', client_secret: 'fake-client-secret', http_client: fake_server)
+
+# 2. Build the authorization request: keep state and code_verifier on your server (in the person's session), send the person to url.
+request = oauth.new_authorization_request(redirect_uri: REDIRECT_URI, scopes: TradersPost::Scope.defaults)
+puts "send the person to #{request.url}"
+
+# 3. The person approves, and the server sends them back to REDIRECT_URI. Here is that address, made up.
+callback_url = "#{REDIRECT_URI}?code=fake-code&state=#{URI.encode_www_form_component(request.state)}&iss=#{URI.encode_www_form_component(ISSUER)}"
+
+begin
+  # 4. Read the redirect: the code comes only when the state is yours and the answer is from the server you asked.
+  code = TradersPost::OAuth.parse_callback(callback_url, state: request.state, issuer: ISSUER)
+
+  # 5. Trade the code for tokens. A code works once.
+  tokens = oauth.exchange(code: code, redirect_uri: REDIRECT_URI, code_verifier: request.code_verifier)
+
+  # 6. Use the access token: it acts for the person who approved, within the scopes they approved.
+  client = TradersPost::Client.new(tokens.access_token)
+  puts "signed in with #{tokens.scopes.join(' ')}; the client is a #{client.class}"
+
+  # 7. Renew when the access token is (nearly) expired, and store the new refresh token: it changes at each renewal. The margin is in
+  # seconds; this one is larger than the 3600 s of the fake token, so the example takes the renewal path (use a minute or so in your app).
+  if tokens.expired?(7200)
+    tokens = oauth.refresh(refresh_token: tokens.refresh_token)
+    puts "renewed, with #{tokens.scopes.join(' ')}"
+  end
+rescue TradersPost::OAuthError => e # the person said no (access_denied), a wrong state, a refused code
+  puts "#{e.code}: #{e.description}"
+  raise
+rescue TradersPost::ConnectionError, TradersPost::TimeoutError => e # no answer
+  puts e.message
+  raise
+end
+```
+
+[`examples/oauth.rb`](examples/oauth.rb) is compiled by CI.
+
+**A token that changes while the program runs.** `token_provider:` takes the place of the token: the client calls it before every request and
+before every streaming session, keeps no value and refreshes nothing. Keep the `TokenSet`, refresh it when it is `expired?` and return
+`access_token`. A refresh token works once, and sending a spent one revokes the grant: the mutex makes one refresh at a time (streams call
+the provider from their own threads), the refresh token is forgotten before it is sent (a refresh that fails may have spent it, so the
+person signs in again), and the new tokens are kept in memory before they are stored (a store that fails leaves the program with the good
+ones). Programs that share one token file need a file lock around the same steps.
+
+```ruby
+lock = Mutex.new
+unsent = tokens.refresh_token # the refresh token that was never sent
+client = TradersPost::Client.new(token_provider: lambda do
+  lock.synchronize do
+    if tokens.expired?(60)
+      spent = unsent or raise 'Sign in again: there is no refresh token that is safe to send.'
+      unsent = nil # never sent twice
+      tokens = oauth.refresh(refresh_token: spent) # in memory first
+      unsent = tokens.refresh_token
+      begin
+        save(tokens) # your storage
+      rescue StandardError => e
+        warn "The new tokens are not stored: #{e.message}"
+      end
+    end
+    tokens.access_token
+  end
+end)
+```
+
+A provider that raises or returns an empty token fails the call with `TradersPost::TokenProviderError` (a `ConfigurationError`, with what
+your code raised as its `cause`) before anything is sent, so a write is never of unknown outcome because of it. A stream that has
+never connected ends with that error; once it has connected, a reconnect or a renewal asks the provider again after its back-off.
+
+**A private certificate authority.** `TradersPost::OAuth.new(ca_file: 'ca.pem')` takes the same option as the client.
 
 ## Quick start
 
@@ -82,13 +225,17 @@ order = client.orders.create(
 Requests and responses are the models of the gem (`TradersPost::StrategyList`, ...). Ids are strings (a broker's order id is not always a UUID): pass a model's `id` back
 as it is. A member that is not set is left out of the request.
 
-**Enums are plain strings** (`side: 'buy'`, `order_type: 'market'`): the gem has no constants for them. The documentation of each parameter lists
+`modify` takes its input as `create` does: `client.orders.modify(account_id, order_id, TradersPost::ModifyOrderInput.new(limit_price: '210.05'))`
+(`body:` works too).
+
+**Enums are plain strings** (`side: 'buy'`, `order_type: 'market'`); constants such as `TradersPost::OrderSide::BUY` hold the same strings. The documentation of each parameter lists
 the allowed values (`order_by`: `name`, `newest_first`, `last_updated`).
 
 **Lists** that the API takes as a comma separated string (`symbols`, `asset_classes`, `fields`) take an Array as well:
 `client.quotes.list(account_id, %w[AAPL MSFT])`.
 
-**Models** print what is set (`#<TradersPost::Strategy id="..." name="Momentum">`) and have `to_h` and `to_json`. A signal's `payload`
+**Models** print what is set (`#<TradersPost::Strategy id="..." name="Momentum">`) and have `to_h`, whose times are `Time` objects, and
+`to_json`, which writes them as RFC 3339 with their fraction of a second. A signal's `payload`
 is the hash the API echoes (the webhook's camelCase keys); `signal.payload_attributes` has it with snake_case symbol keys, the style of
 `SignalPayload`.
 
@@ -111,7 +258,8 @@ client = TradersPost::Client.new(
 | `base_url:` | `https://api.traderspost.io` | Another host, for a test server. |
 | `timeout:` | `30` | Seconds. A call that takes longer raises `TradersPost::TimeoutError`. |
 | `user_agent:` | none | Added after `traderspost-ruby/<version>`. |
-| `ca_file:`, `proxy:` | system trust store, none | A PEM bundle of authorities to trust (a private certificate authority), and an HTTP proxy. There is no switch to skip the TLS checks: a failed check raises a `TradersPost::ConnectionError` that says so. |
+| `token_provider:` | none | In place of the token: a callable that returns the current access token, called before every request and streaming session. See "Signing in with OAuth". |
+| `ca_file:`, `proxy:` | system trust store, none | A PEM bundle of authorities to trust (a private certificate authority), for REST calls and streams (`TradersPost::OAuth` takes it too; an empty value counts as unset, a file that cannot be read raises `TradersPost::ConfigurationError`), and an HTTP proxy. There is no switch to skip the TLS checks: a failed check raises a `TradersPost::ConnectionError` that says so. |
 | `gateway_url:` | the address each streaming session gives | Streams only: connect `client.stream` to another WebSocket gateway (`wss://relay.internal:8443`), for a staging or local gateway or a relay. Its scheme, host and port replace those of the session's address, and its path, if it has one (`wss://proxy.example/tp`), is kept in front of the session's path; `http` and `https` mean `ws` and `wss`. A value with a query, a fragment, credentials, no host or another scheme raises `TradersPost::ConfigurationError` at once (when the client is built, or `client.stream` with the option). It can be passed per stream: `client.stream(market: %w[AAPL], gateway_url: '...')`. The REST calls still go to `base_url`. |
 | `http_client:` | Typhoeus | Anything that responds to `call(request)`: it takes a `Typhoeus::Request` and answers a `Typhoeus::Response`. See "Testing your code". |
 
@@ -264,11 +412,11 @@ What an error holds (the status, the headers, the body and the problem only when
 | `retryable?` | advice: whether sending the same call again is safe (below) |
 | `outcome_unknown?` | whether a write may have been applied (below) |
 
-Every error answers all of these; the ones that need an answer are `nil` (or empty) when there was none. A `ConnectionError` or a `TimeoutError` keeps the reason in `cause`, and the libcurl reason in `return_code` (`:couldnt_connect`, `:operation_timedout`, ...). `ValidationError#errors` lists a `field` and a `message` for each violation. `DecodeError` is a 2xx the gem cannot read. `ConfigurationError` covers a bad option, base URL or gateway URL, or no token; `StreamDependencyError` (a `ConfigurationError`) is `client.stream` without the `websocket-driver` gem; `StreamClosedError` (`close_code`, `endpoint`) is a stream that ended for good, with close 4403 or 4400.
+Every error answers all of these; the ones that need an answer are `nil` (or empty) when there was none. A `ConnectionError` or a `TimeoutError` keeps the reason in `cause`, and the libcurl reason in `return_code` (`:couldnt_connect`, `:operation_timedout`, ...). `ValidationError#errors` lists a `field` and a `message` for each violation. `DecodeError` is a 2xx the gem cannot read. `ConfigurationError` covers a bad option, base URL or gateway URL, or no token (and both a token and a `token_provider:`); `TokenProviderError` (a `ConfigurationError`) is a provider that raised or gave no token; `StreamDependencyError` (a `ConfigurationError`) is `client.stream` without the `websocket-driver` gem; `StreamClosedError` (`close_code`, `endpoint`) is a stream that ended for good, with close 4400 or 4403, or its subclass `StreamReplacedError` for 4409, or its subclass `StreamSubscriptionRefusedError` for a refused subscription.
 
 The models do not validate: the API does, and answers 422. A keyword a method does not have is an `InvalidArgumentError` that lists the valid ones: `client.tickers.list(q: 'AA')` says `unknown keyword :q for tickers.list; valid keywords: query:, exchange:, ... (did you mean query:?)`. An uncaught error prints its message, then its status, code and request id (`(HTTP 404, not_found, request id 4f3c...)`, Ruby 3.2 and newer), so the id to quote to support is in the log.
 
-`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
+`retryable` is advice only: the SDK never retries a call, you decide. **`outcome_unknown`** is true only for a write that may have been applied and for which there is no definitive answer: a problem body that says `outcome_unknown: true` marks a write so on any status, a `4xx` included, as is a write answered `409` `idempotency_in_progress`, and a read and a preview never are; [Retries and idempotency](#retries-and-idempotency) says when, and what to do then.
 
 ## Retries and idempotency
 
@@ -310,13 +458,21 @@ is safe:
 - It is false for a write after a bare `502`, `503` or `504`, a timeout, a lost connection or a body that stalled (it may have been applied: read the
   state, then decide), and for every other `4xx`.
 
-`outcome_unknown?` is true only for a **write** that may have been applied, with no definitive answer: a timeout, a lost connection or a stalled body
-after the request was sent, a `408`, a bare `502`, `503` or `504` (a `503` without `Retry-After`, or one that says `outcome_unknown` or
-`Idempotency-Key-Kept: true`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write that reaches a broker (the list above) any `5xx` (`500`, `502`, `503` with or without `Retry-After`, `504`)
-and a `408` leave the outcome unknown, whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. It is never true for
-a read, for a `429`, for a `4xx` other than `408`, or for a failure before the request was sent, and never together with the advice to retry. A preview (a dry run) applies nothing, so its outcome is never unknown.  **When the
+`outcome_unknown?` is true only for a **write** that may have been applied, with no definitive answer. A problem body that says
+`outcome_unknown: true` marks a write unknown on **any** status, a `422` included. It is also true for a write after a timeout, a lost connection or a
+stalled body once the request was sent, a success answer that cannot be read, a `408`, or a bare `502`, `503` or `504` (a `503` without `Retry-After`,
+or one that says `Idempotency-Key-Kept: true`); a `500` or any other `5xx` never counts on its own for a write that does not reach a broker. For a write
+that reaches a broker (the list above) any `5xx` (`500`, `502`, `503` with or without `Retry-After`, `504`) and a `408` leave the outcome unknown,
+whatever `Retry-After` or the body say: the API cannot tell whether the order reached the broker. It is never true for a read or a preview (a dry run
+changes nothing), whatever the answer says, nor for a failure before the request was sent, nor for a `429` or another `4xx` whose body does not say it
+(one exception, below), and never together with the advice to retry. **When the
 outcome is unknown the call may have been applied: read the state, or repeat it with the same idempotency key; never repeat it with a new key.**
-A `409` `idempotency_in_progress` on that repeat means the first call is not settled yet: read the state, or ask again later with the same key.
+
+The exception is a write answered `409` `idempotency_in_progress`: its outcome is unknown too, because the answer does not say whether the first
+call was applied. It comes when a key is used again while the first call is still running (also when the HTTP library underneath sent the same request
+a second time over a connection that had died), or when the key was kept by a call that may have been applied. With `Retry-After` the first call is
+still running: wait that long and send the same request with the same key. Without `Retry-After` the same key is not run again: read the state, and
+only if the change did not happen send it with a new key.
 
 Without a key of yours, calling `orders.create` again after a timeout or a lost connection makes a new key, so it may place a second order: repeat a write with
 the key of the error. The same holds for `orders.modify`, `positions.close` and `close_all`. A preview (`preview_*`, `dry_run=true`) changes nothing and is
@@ -496,9 +652,9 @@ A `Notice` has `endpoint`, `kind`, `message` (a plain sentence, never a ticket o
 | `:connect_failed` | The socket could not be opened or the handshake was refused (network, TLS, proxy, HTTP 503). | Waits (for the `Retry-After` when there is one) and tries again. A refusal of 4xx other than 408 and 429 raises from `each` instead. |
 | `:renew_failed` | The session could not be renewed before it ends. | Tries again after 30 seconds, then 60, 120 and so on up to 5 minutes (longer when the API sent `Retry-After`, honored in full up to an hour), and reconnects when the session ends. A 4xx answer other than 408 and 429 stops the renewals. |
 | `:silent` | Nothing arrived for `silence_limit` seconds (60). | Closes the socket and reconnects. |
-| `:reconnecting` | A reconnect is scheduled, `wait` seconds from now. `attempt` is its number, counted from 1 (it starts again at 1 after a connection that stayed up 30 seconds). | Reconnects. Subscriptions are sent again; a trading socket gets new snapshots. |
+| `:reconnecting` | A reconnect is scheduled, `wait` seconds from now. `attempt` is its number, counted from 1 (it starts again at 1 after a connection that stayed up 30 seconds). `error` is what failed, when a session could not be opened: a failing token provider's own exception is its `cause`. | Reconnects. Subscriptions are sent again; a trading socket gets new snapshots. |
 
-A `Closed` has `endpoint`, `code`, `reason` and `action` (`:reconnect`, `:stop` for `4409` and `4410`, or `:fatal` for `4400` and `4403`).
+A `Closed` has `endpoint`, `code`, `reason` and `action` (`:reconnect`, `:stop` for `4410`, or `:fatal` for `4400`, `4403` and `4409`).
 
 ### Close codes and refusals
 
@@ -507,7 +663,7 @@ A `Closed` has `endpoint`, `code`, `reason` and `action` (`:reconnect`, `:stop` 
 | `4403` | access removed (a revoked token, a lost scope) | stops with an error, no retry |
 | `4400` | protocol error | stops with an error, no retry |
 | `4410` | idle: nothing subscribed, or no ping answered | ends that endpoint for good |
-| `4409` | a newer connection of yours replaced this one | ends that endpoint, unless you ask to reconnect: two programs that share a token would otherwise replace each other for ever |
+| `4409` | a newer connection of yours replaced this one | stops with an error (both endpoints, when one stream carries both), unless you ask to reconnect: two programs that share a token would otherwise replace each other for ever |
 | any other (`1006`, `4401`, `4408`, `4429`, `4500`, `4503`, `4509`...) | the connection ended | reconnects with the back-off, new session |
 
 A session the API refuses with any 4xx but 408 and 429 (a revoked token, a missing scope, streaming not enabled, no streamable account),
@@ -516,7 +672,11 @@ refused connection and a lost one are waited out and tried again. The one except
 ticket): it gets one more try with a fresh session, a second `401` in a row ends the stream, and a connection that reached `hello` gives the
 retry back.
 
-Close `4403` and `4400` raise `TradersPost::StreamClosedError` from `each`, with `close_code` and `endpoint`. A refused session raises the API error of its status (an invalid token is an `AuthenticationError`; streaming not enabled for the account is a `ValidationError` with the code `streaming_not_available`). Close `4410` and `4409` end that endpoint without reconnecting; pass `reconnect_replaced: true` to reconnect after `4409`.
+A subscription the server refuses (an `error` in answer to a subscribe) ends the stream with that error when it leaves nothing to watch: no
+accepted and no pending subscription. While another subscription is live, the refusal arrives as a message and the stream goes on. Either way the
+error says which subscription was refused.
+
+Close `4403` and `4400` raise `TradersPost::StreamClosedError` from `each`, with `close_code` and `endpoint`. A refused session raises the API error of its status (an invalid token is an `AuthenticationError`; streaming not enabled for the account is a `ValidationError` with the code `streaming_not_available`). Close `4409` (a newer connection replaced this one) raises `TradersPost::StreamReplacedError`, a `StreamClosedError`, after the events before it, and ends both endpoints; pass `reconnect_replaced: true` to reconnect instead. Close `4410` ends that endpoint without reconnecting. A subscription the server refuses is an `ErrorMessage` while another one is accepted or waiting for its answer; when none is left, `each` raises `TradersPost::StreamSubscriptionRefusedError` (a `StreamClosedError` whose `subscription_id` names it, such as `m1`, with no `close_code`) after that message.
 
 ### Slow readers
 
@@ -539,6 +699,9 @@ is safe. A ticket or a token is never written to an error message, a message or 
 Other options: `ping_interval:`, `silence_limit:`, `renew_before:`, `max_attempts:` (consecutive failed reconnects before `TradersPost::ConnectionError`, never by default), `connect_timeout:`. The stream uses the client's `ca_file:`, which you can override per stream; the sockets go through the client's `proxy:` (`http://[user:password@]host:port`) with an HTTP CONNECT tunnel, and `proxy:` can be passed per stream. `gateway_url:` (never read from the environment) makes the stream connect to another gateway than the one a session names, as in the client options (a path on it is kept in front of the stream path).
 
 To test code that reads a stream without a network, pass `socket_factory:` (called with `(uri, ca_file:, connect_timeout:, proxy:)`, returns an IO), `clock:`, `wall_clock:`, `sleeper:` and `jitter:`, or build a stand-in for `client.stream` that returns an object with `each`.
+
+A `Quote` holds what the broker sent in that message: any of `bid`, `ask`, `last` and `mark` can be `nil`, also after an earlier quote of the
+symbol had it. Keep the last value you saw of each if you show all of them.
 
 ## Testing your code
 
@@ -603,7 +766,7 @@ To test against the real API, use a paper account and a token made with the **Pa
 ## Versioning
 
 The SDK follows [semantic versioning](https://semver.org): a patch release never changes the API. While it is in preview (`0.x`) a
-minor version may change the API, so pin the minor version you use; every release is listed in the releases of the repository. Pin it in your Gemfile: `gem 'traderspost', '~> 0.3.0'`.
+minor version may change the API, so pin the minor version you use; every release is listed in the releases of the repository. Pin it in your Gemfile: `gem 'traderspost', '~> 0.4.0'`.
 
 The API it talks to is versioned in the path (`/v1`), and a new version of this SDK never changes what `/v1` does. `/v1` changes only
 in ways that keep working code working: a new member in an answer and a new value of an enumeration are not breaking changes, so the SDK

@@ -21,6 +21,7 @@ module TradersPost
   #     |- ConnectionError          no answer: refused, reset, DNS, TLS (`cause` and `return_code` keep the reason)
   #     |- TimeoutError             the deadline passed, in the headers or in the body
   #     |- ConfigurationError       a bad option, base URL or a missing token (nothing was sent)
+  #     |  `- TokenProviderError    the `token_provider:` raised or returned no token (nothing was sent)
   #     `- InvalidArgumentError     a value the call refuses before sending it (nothing was sent)
   #
   # Every error answers:
@@ -38,6 +39,10 @@ module TradersPost
   # - `retryable?` and `outcome_unknown?`: see below.
   #
   # **The gem never retries a call.** Every failure raises one of these and the caller decides what to do, with the facts above.
+  #
+  # An exception that is not a StandardError (`Interrupt`, a `SignalException`) and cuts off a write is raised as it is, and answers
+  # `idempotency_key` and `outcome_unknown?` too (`e.respond_to?(:outcome_unknown?)`). `Timeout.timeout` without a class raises its own
+  # Timeout::Error around it: from Ruby 3.3 they are on that error's `cause`.
   #
   # The message never carries headers or the body, so logging an error is safe. An uncaught error prints its status, code and request
   # id under the message (Ruby 3.2 and newer).
@@ -75,9 +80,11 @@ module TradersPost
     end
 
     # True only for a write (POST, PUT, PATCH, DELETE) that may have been applied and for which there is no definitive answer: a timeout
-    # or a lost connection after the request was sent, a body that stalled, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one
-    # that says `outcome_unknown` or `Idempotency-Key-Kept: true`), or a 408. Never for a read, never for another 4xx, never for a
-    # failure before the request was sent.
+    # or a lost connection after the request was sent, an error raised into the call, a 2xx that could not be read, a body that stalled, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one
+    # that says `outcome_unknown` or `Idempotency-Key-Kept: true`), or a 408; and on any status when the answer says `outcome_unknown: true`.
+    # Otherwise never for another 4xx. Never for a read, a preview (dry run) or a failure before the request was sent.
+    # A write answered 409 `idempotency_in_progress` (its key is in progress or kept) is unknown too: that answer does not say whether
+    # the first call was applied.
     #
     # When it is true the call may have been applied: read the state, or repeat it with the same idempotency key
     # (`idempotency_key: error.idempotency_key`); never repeat it with a new key.
@@ -158,6 +165,10 @@ module TradersPost
 
   # A bad option, a bad base URL or gateway URL, or no token: nothing was sent.
   class ConfigurationError < Error; end
+
+  # The client's `token_provider:` raised, or returned something that is not a token: the call was not sent, so nothing was applied.
+  # `cause` is what the provider raised. A stream that has been connected tries again after its back-off.
+  class TokenProviderError < ConfigurationError; end
 
   # A value a call refuses before sending it (a required argument that is nil, a limit above its maximum, an unknown keyword): nothing was
   # sent.
