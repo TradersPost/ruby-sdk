@@ -79,6 +79,12 @@ module TradersPost
     # simple (one order), bracket (the entry with a take profit and a stop loss), oto (the entry with one exit) or oco.
     attr_accessor :order_class
 
+    # The symbol of the instrument an option is on. Null for any other order.
+    attr_accessor :underlying_symbol
+
+    # The strike price of an option. A decimal string. Null for any other order.
+    attr_accessor :strike_price
+
     # call or put, for an option. Null otherwise.
     attr_accessor :option_type
 
@@ -154,6 +160,8 @@ module TradersPost
         :'extended_hours' => :'extended_hours',
         :'client_order_id' => :'client_order_id',
         :'order_class' => :'order_class',
+        :'underlying_symbol' => :'underlying_symbol',
+        :'strike_price' => :'strike_price',
         :'option_type' => :'option_type',
         :'expiration_date' => :'expiration_date',
         :'average_fill_price' => :'average_fill_price',
@@ -208,6 +216,8 @@ module TradersPost
         :'extended_hours' => :'Boolean',
         :'client_order_id' => :'String',
         :'order_class' => :'OrderClass',
+        :'underlying_symbol' => :'String',
+        :'strike_price' => :'String',
         :'option_type' => :'OptionType',
         :'expiration_date' => :'String',
         :'average_fill_price' => :'String',
@@ -241,6 +251,8 @@ module TradersPost
         :'trail_percent',
         :'good_until_date',
         :'client_order_id',
+        :'underlying_symbol',
+        :'strike_price',
         :'option_type',
         :'expiration_date',
         :'average_fill_price',
@@ -412,6 +424,18 @@ module TradersPost
         self.order_class = nil
       end
 
+      if attributes.key?(:'underlying_symbol')
+        self.underlying_symbol = attributes[:'underlying_symbol']
+      else
+        self.underlying_symbol = nil
+      end
+
+      if attributes.key?(:'strike_price')
+        self.strike_price = attributes[:'strike_price']
+      else
+        self.strike_price = nil
+      end
+
       if attributes.key?(:'option_type')
         self.option_type = attributes[:'option_type']
       else
@@ -543,6 +567,8 @@ module TradersPost
           extended_hours == o.extended_hours &&
           client_order_id == o.client_order_id &&
           order_class == o.order_class &&
+          underlying_symbol == o.underlying_symbol &&
+          strike_price == o.strike_price &&
           option_type == o.option_type &&
           expiration_date == o.expiration_date &&
           average_fill_price == o.average_fill_price &&
@@ -571,7 +597,7 @@ module TradersPost
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [id, symbol, asset_class, side, instruction, type, status, quantity, filled_quantity, notional, estimated_quantity, limit_price, stop_price, trail_type, trail_price, trail_percent, time_in_force, good_until_date, extended_hours, client_order_id, order_class, option_type, expiration_date, average_fill_price, fees, fee_currency, reject_reason, parent_order_id, replaces, replaced_by, created_at, submitted_at, filled_at, expired_at, canceled_at, failed_at, replaced_at, legs].hash
+      [id, symbol, asset_class, side, instruction, type, status, quantity, filled_quantity, notional, estimated_quantity, limit_price, stop_price, trail_type, trail_price, trail_percent, time_in_force, good_until_date, extended_hours, client_order_id, order_class, underlying_symbol, strike_price, option_type, expiration_date, average_fill_price, fees, fee_currency, reject_reason, parent_order_id, replaces, replaced_by, created_at, submitted_at, filled_at, expired_at, canceled_at, failed_at, replaced_at, legs].hash
     end
 
     # Builds the object from hash

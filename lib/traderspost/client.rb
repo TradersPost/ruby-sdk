@@ -33,28 +33,41 @@ module TradersPost
         value.nil? || value.to_s.strip.empty? ? nil : value
       end
 
-      new(set.call(token, 'TRADERSPOST_TOKEN'), base_url: set.call(base_url, 'TRADERSPOST_BASE_URL'),
+      token = set.call(token, 'TRADERSPOST_TOKEN') if options[:token_provider].nil?
+      new(token, base_url: set.call(base_url, 'TRADERSPOST_BASE_URL'),
                                                 gateway_url: set.call(gateway_url, 'TRADERSPOST_GATEWAY_URL'), **options)
     end
 
-    # @param token [String, nil] a personal API token or an OAuth access token; `ENV['TRADERSPOST_TOKEN']` when omitted
+    # @param token [String, nil] a personal API token or an OAuth access token; `ENV['TRADERSPOST_TOKEN']` when omitted. Not together with
+    #   `token_provider:`
+    # @param token_provider [#call, nil] returns the current access token, in place of `token`: called before every request and before every
+    #   streaming session is opened, and never cached. It does not refresh anything by itself
     # @param base_url [String, nil] the API's address, for a test server; the production API when omitted. It is never read from the
     #   environment, so a stray variable cannot point a real token at another server
     # @param timeout [Numeric] seconds a call may take, in total
     # @param http_client [#call, nil] sends a prepared `Typhoeus::Request` and answers a `Typhoeus::Response`: a stub in a test, or
     #   `->(request) { request.run }` with your own hooks. The default runs the request.
     # @param user_agent [String, nil] appended to the User-Agent of every request
-    # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA
+    # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA; streams trust it too
     # @param proxy [String, nil] an HTTP proxy, `http://host:port`
     # @param gateway_url [String, nil] streams only: connect to this WebSocket gateway (`wss://relay.internal:8443`, or with a path,
     #   `wss://proxy.example/tp`) instead of the address a session names; its scheme, host and port replace the session's, and its path is kept
     #   as a prefix of the session's path, the way the path of `base_url` is for REST (`http` and `https` mean `ws` and `wss`). The session's own
     #   address when omitted (never read from the environment). REST calls still go to `base_url`.
-    # @raise [ConfigurationError] when there is no token, or an option is out of range
+    # @raise [ConfigurationError] when there is no token, both a token and a provider, or an option is out of range
     def initialize(token = nil, base_url: nil, timeout: DEFAULT_TIMEOUT, http_client: nil, user_agent: nil,
-                   ca_file: nil, proxy: nil, gateway_url: nil)
-      token = ENV.fetch('TRADERSPOST_TOKEN', nil) if token.nil?
-      raise ConfigurationError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.strip.empty?
+                   ca_file: nil, proxy: nil, gateway_url: nil, token_provider: nil)
+      raise ConfigurationError, 'pass a token or a token_provider, not both' unless token.nil? || token_provider.nil?
+      raise ConfigurationError, 'token_provider must respond to #call' unless token_provider.nil? || token_provider.respond_to?(:call)
+
+      if token_provider.nil?
+        token = ENV.fetch('TRADERSPOST_TOKEN', nil) if token.nil?
+        raise ConfigurationError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.strip.empty?
+        # A token read from a file ends in a line break. One inside it is refused: the HTTP library's error would print the token.
+        token = token.to_s.strip
+        raise ConfigurationError, 'the API token holds a line break or another control character, so it cannot be sent' unless TokenSource.sendable?(token)
+      end
+      ca_file = CaFile.check(ca_file)
       raise ConfigurationError, 'timeout must be a positive number of seconds' unless timeout.is_a?(Numeric) && timeout.positive?
       raise ConfigurationError, 'http_client must respond to #call' unless http_client.nil? || http_client.respond_to?(:call)
 
@@ -70,7 +83,7 @@ module TradersPost
       configuration.scheme = uri.scheme
       configuration.host = uri.port == uri.default_port ? uri.host : "#{uri.host}:#{uri.port}"
       configuration.base_path = uri.path
-      configuration.access_token = token.to_s
+      configuration.access_token = token unless token.nil?
       configuration.timeout = timeout
       configuration.ssl_ca_cert = ca_file unless ca_file.nil?
 
@@ -82,7 +95,8 @@ module TradersPost
       @gateway_url = Stream.gateway_base(gateway_url)
 
       register_resources(
-        Transport.new(configuration, http_client: http_client, user_agent: agent, proxy: proxy)
+        Transport.new(configuration, http_client: http_client, user_agent: agent, proxy: proxy,
+                                     token_source: token_provider && TokenSource.new(token_provider))
       )
     end
 

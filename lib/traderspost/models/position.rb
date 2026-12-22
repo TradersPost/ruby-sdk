@@ -31,11 +31,26 @@ module TradersPost
     # The average price the position was entered at. A decimal string.
     attr_accessor :average_entry_price
 
+    # The price of one unit at the broker when the position was read. Null when the broker gives none. A decimal string.
+    attr_accessor :current_price
+
     # The profit or loss on the position at the broker's current price. Negative for a loss. A decimal string.
     attr_accessor :unrealized_pl
 
     # What the position is worth at the broker's current price. A decimal string.
     attr_accessor :market_value
+
+    # The symbol of the instrument an option is on. Null for a position that is not an option.
+    attr_accessor :underlying_symbol
+
+    # The strike price of an option. A decimal string. Null for a position that is not an option.
+    attr_accessor :strike_price
+
+    # call or put, for an option. Null otherwise.
+    attr_accessor :option_type
+
+    # The expiration day of an option, as YYYY-MM-DD. Null for a position that is not an option.
+    attr_accessor :expiration_date
 
     # Attribute mapping from ruby-style variable name to JSON key.
     def self.attribute_map
@@ -45,8 +60,13 @@ module TradersPost
         :'side' => :'side',
         :'quantity' => :'quantity',
         :'average_entry_price' => :'average_entry_price',
+        :'current_price' => :'current_price',
         :'unrealized_pl' => :'unrealized_pl',
-        :'market_value' => :'market_value'
+        :'market_value' => :'market_value',
+        :'underlying_symbol' => :'underlying_symbol',
+        :'strike_price' => :'strike_price',
+        :'option_type' => :'option_type',
+        :'expiration_date' => :'expiration_date'
       }
     end
 
@@ -68,14 +88,24 @@ module TradersPost
         :'side' => :'PositionSide',
         :'quantity' => :'String',
         :'average_entry_price' => :'String',
+        :'current_price' => :'String',
         :'unrealized_pl' => :'String',
-        :'market_value' => :'String'
+        :'market_value' => :'String',
+        :'underlying_symbol' => :'String',
+        :'strike_price' => :'String',
+        :'option_type' => :'OptionType',
+        :'expiration_date' => :'String'
       }
     end
 
     # List of attributes with nullable: true
     def self.openapi_nullable
       Set.new([
+        :'current_price',
+        :'underlying_symbol',
+        :'strike_price',
+        :'option_type',
+        :'expiration_date'
       ])
     end
 
@@ -135,6 +165,12 @@ module TradersPost
         self.average_entry_price = nil
       end
 
+      if attributes.key?(:'current_price')
+        self.current_price = attributes[:'current_price']
+      else
+        self.current_price = nil
+      end
+
       if attributes.key?(:'unrealized_pl')
         self.unrealized_pl = attributes[:'unrealized_pl']
       else
@@ -145,6 +181,30 @@ module TradersPost
         self.market_value = attributes[:'market_value']
       else
         self.market_value = nil
+      end
+
+      if attributes.key?(:'underlying_symbol')
+        self.underlying_symbol = attributes[:'underlying_symbol']
+      else
+        self.underlying_symbol = nil
+      end
+
+      if attributes.key?(:'strike_price')
+        self.strike_price = attributes[:'strike_price']
+      else
+        self.strike_price = nil
+      end
+
+      if attributes.key?(:'option_type')
+        self.option_type = attributes[:'option_type']
+      else
+        self.option_type = nil
+      end
+
+      if attributes.key?(:'expiration_date')
+        self.expiration_date = attributes[:'expiration_date']
+      else
+        self.expiration_date = nil
       end
     end
 
@@ -158,8 +218,13 @@ module TradersPost
           side == o.side &&
           quantity == o.quantity &&
           average_entry_price == o.average_entry_price &&
+          current_price == o.current_price &&
           unrealized_pl == o.unrealized_pl &&
-          market_value == o.market_value
+          market_value == o.market_value &&
+          underlying_symbol == o.underlying_symbol &&
+          strike_price == o.strike_price &&
+          option_type == o.option_type &&
+          expiration_date == o.expiration_date
     end
 
     # @see the `==` method
@@ -171,7 +236,7 @@ module TradersPost
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [symbol, asset_class, side, quantity, average_entry_price, unrealized_pl, market_value].hash
+      [symbol, asset_class, side, quantity, average_entry_price, current_price, unrealized_pl, market_value, underlying_symbol, strike_price, option_type, expiration_date].hash
     end
 
     # Builds the object from hash

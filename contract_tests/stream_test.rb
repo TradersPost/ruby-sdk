@@ -127,11 +127,13 @@ class FakeGateway
 
   def subscribed(driver, state, message, ticket)
     return if ticket.start_with?('quiet')
+    return refuse(driver, state, message) if refused?(ticket, message)
 
     send_json(driver, state, type: 'subscribed', id: message['id'], subscription_id: 'sub1', channels: message['channels'],
                              accounts: ticket.start_with?('paper') ? [PAPER_ACCOUNT.fetch(:connection_account_id)] : [],
                              sources: Array(message['sources']))
     case ticket
+    when /\Aonlymarket/ then close_with(driver, state, 4409) if message['channels'].include?('quotes')
     when /\Ac(\d{4})/ then close_with(driver, state, Regexp.last_match(1).to_i)
     when /\Azero/
       send_json(driver, state, type: 'goodbye', reason: 'going_away', reconnect_after_ms: 0)
@@ -147,6 +149,18 @@ class FakeGateway
       send_json(driver, state, quote(0, paper: ticket.start_with?('paper')))
       send_json(driver, state, type: 'future.thing', answer: 42)
     end
+  end
+
+  # `refuseall`: every subscribe; `refusetrading`: the orders and positions one; `refusem1`: the first quotes one.
+  def refused?(ticket, message)
+    ticket.start_with?('refuseall') ||
+      (ticket.start_with?('refusetrading') && message['channels'] != ['quotes']) ||
+      (ticket.start_with?('refusem1') && message['id'] == 'm1')
+  end
+
+  def refuse(driver, state, message)
+    send_json(driver, state, type: 'error', id: message['id'], code: 'limit_exceeded', message: 'Too many symbols.')
+    send_json(driver, state, quote(0)) if message['id'] != 'm1'
   end
 
   def close_with(driver, state, code)
@@ -345,6 +359,30 @@ class StreamTest < Minitest::Test
     refute_nil reauthorized.expires_at
   end
 
+  def test_a_session_shorter_than_the_renew_lead_is_renewed_at_half_its_life_not_in_a_loop
+    @gateway.stop
+    @gateway = FakeGateway.new(expires_in: 100)
+    offset = 0
+    stream, client = build(%w[ok], wall_clock: -> { Time.now + offset }, ping_interval: 0.02)
+    renewed = 0
+    collect(stream) do |event|
+      next unless event.is_a?(Stream::Unknown)
+
+      seen = @gateway.received('ping').size
+      wait_for { @gateway.received('ping').size >= seen + 5 }
+      renewed = @gateway.received('reauthorize').size
+      assert_equal 1, client.opened
+      offset = 60 # past half of the 100 s the session lasts
+      wait_for { @gateway.received('reauthorize').size == 1 }
+      seen = @gateway.received('ping').size
+      wait_for { @gateway.received('ping').size >= seen + 5 }
+      :done
+    end
+
+    assert_equal 0, renewed, 'not renewed the moment it starts'
+    assert_equal 1, @gateway.received('reauthorize').size
+  end
+
   def test_access_removed_and_protocol_errors_raise_without_reconnecting
     { 4403 => 'c4403', 4400 => 'c4400' }.each do |code, ticket|
       stream, client = build([ticket])
@@ -356,16 +394,34 @@ class StreamTest < Minitest::Test
     end
   end
 
-  def test_idle_and_replaced_end_the_endpoint_without_reconnecting
-    %w[c4410 c4409].each do |ticket|
-      stream, client = build([ticket])
-      events = collect(stream) { nil }
+  def test_idle_ends_the_endpoint_without_reconnecting
+    stream, client = build(['c4410'])
+    events = collect(stream) { nil }
 
-      closed = events.grep(Stream::Closed).first
-      assert_equal ticket[1..].to_i, closed.code
-      assert_equal :stop, closed.action
-      assert_equal 1, client.opened
-    end
+    closed = events.grep(Stream::Closed).first
+    assert_equal 4410, closed.code
+    assert_equal :stop, closed.action
+    assert_equal 1, client.opened
+  end
+
+  def test_replaced_raises_after_the_events_before_it_without_reconnecting
+    stream, client = build(['c4409'])
+    events = []
+    error = assert_raises(TradersPost::StreamReplacedError) { collect(stream) { |event| events << event && nil } }
+
+    assert_kind_of TradersPost::StreamClosedError, error
+    assert_equal 4409, error.close_code
+    assert_equal :market, error.endpoint
+    assert_equal :fatal, events.grep(Stream::Closed).first.action
+    assert_equal 1, client.opened
+    assert_predicate stream, :stopped?
+  end
+
+  def test_replaced_on_one_endpoint_ends_the_stream_for_both
+    stream, = build(%w[onlymarket], trading: true)
+
+    assert_raises(TradersPost::StreamReplacedError) { collect(stream) { nil } }
+    assert_predicate stream, :stopped?
   end
 
   def test_replaced_reconnects_only_when_asked
@@ -809,6 +865,28 @@ class StreamTest < Minitest::Test
     producer.join
   end
 
+  def test_a_consumer_slower_than_the_silence_limit_does_not_make_a_live_socket_look_silent
+    clock = FakeClock.new
+    stream, client = build(%w[ok], clock: clock, buffer: 1)
+    queue = stream.instance_variable_get(:@queue)
+    notices = []
+    advanced = false
+    collect(stream) do |event|
+      notices << event if event.is_a?(Stream::Notice)
+      if event.is_a?(Stream::Hello) && !advanced
+        advanced = true
+        # The reader waits on the full buffer (the answer to the subscription is in it) while the consumer takes its time.
+        wait_for { queue.instance_variable_get(:@items).size == 1 }
+        sleep 0.05
+        clock.advance(100)
+      end
+      :done if event.is_a?(Stream::Pong) || event.is_a?(Stream::Notice)
+    end
+
+    assert_empty notices.map(&:kind)
+    assert_equal 1, client.opened
+  end
+
   def test_a_paper_only_session_lists_the_paper_account_and_streams_its_quotes_without_a_trading_endpoint
     stream, client = build(%w[paper], market: { symbols: %w[AAPL], accounts: 'all' }, trading_endpoint: false)
     events = collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
@@ -887,6 +965,96 @@ class StreamTest < Minitest::Test
     assert_includes channels + @gateway.received('subscribe').map { |e| e.value['channels'] }, %w[orders positions]
   end
 
+  def test_a_refused_subscription_with_no_other_one_ends_the_stream_after_its_message
+    stream, client = build(%w[refuseall])
+    events = []
+    error = assert_raises(TradersPost::StreamSubscriptionRefusedError) { collect(stream) { |event| events << event && nil } }
+
+    assert_kind_of TradersPost::StreamClosedError, error
+    assert_equal 'm1', error.subscription_id
+    assert_equal :market, error.endpoint
+    assert_nil error.close_code
+    assert_includes error.message, 'm1'
+    assert_includes error.message, 'limit_exceeded'
+    assert_kind_of Stream::ErrorMessage, events.grep_v(Stream::Notice).last
+    assert_equal 1, client.opened, 'no reconnect'
+  end
+
+  def test_a_refused_subscription_beside_a_live_one_is_only_a_message
+    stream, = build(%w[refusem1])
+    stream.subscribe(:market, %w[MSFT])
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Subscribed) }
+
+    assert_equal ['m1'], events.grep(Stream::ErrorMessage).map(&:id)
+  end
+
+  def test_a_refusal_on_one_endpoint_leaves_the_stream_to_the_other
+    stream, = build(%w[refusetrading], market: %w[AAPL], trading: true)
+    seen = {}
+    collect(stream) do |event|
+      seen[event.class] = true
+      :done if seen[Stream::ErrorMessage] && seen[Stream::Quote]
+    end
+
+    assert seen[Stream::ErrorMessage]
+  end
+
+  def test_a_token_provider_is_asked_for_every_session_and_its_failure_on_a_reconnect_is_retried
+    calls = 0
+    tokens = []
+    http = lambda do |request|
+      tokens << request.options[:headers]['Authorization']
+      session = { subprotocol: 'traderspost.v1', endpoints: { market: { url: @gateway.url('market'), ticket: "#{tokens.size == 1 ? 'c4503' : 'ok'}-#{tokens.size}", expires_at: '2030-01-01T00:00:00Z' } },
+                  accounts: [], limits: { max_connections: 2, max_subscriptions: 25, max_symbols: 100, max_message_bytes: 16_384 } }
+      Typhoeus::Response.new(mock: true, code: 201, body: JSON.generate(session), headers: { 'Content-Type' => 'application/json' })
+    end
+    provider = lambda do
+      calls += 1
+      raise 'the refresh failed' if calls == 2
+
+      "access-#{calls}"
+    end
+    client = TradersPost::Client.new(token_provider: provider, http_client: http)
+    stream = client.stream(market: %w[AAPL], poll_interval: 0.01, sleeper: ->(_) {})
+    @streams << stream
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal ['Bearer access-1', 'Bearer access-3'], tokens
+    assert(events.grep(Stream::Notice).any? { |notice| notice.kind == :session_failed })
+    failed = events.grep(Stream::Notice).select { |notice| %i[session_failed reconnecting].include?(notice.kind) && notice.error.is_a?(TradersPost::TokenProviderError) }
+    assert_equal %i[session_failed reconnecting], failed.map(&:kind)
+    assert_equal 'the refresh failed', failed.last.error.cause.message
+  end
+
+  def test_a_token_provider_that_fails_on_the_first_connection_ends_the_stream
+    client = TradersPost::Client.new(token_provider: -> { raise 'signed out' })
+    stream = client.stream(market: %w[AAPL], poll_interval: 0.01, sleeper: ->(_) {})
+    @streams << stream
+
+    error = assert_raises(TradersPost::TokenProviderError) { collect(stream) { nil } }
+    assert_equal 'signed out', error.cause.message
+  end
+
+  def test_a_token_provider_that_fails_after_a_failed_session_ends_a_stream_that_never_connected
+    calls = 0
+    http = lambda do |_request|
+      Typhoeus::Response.new(mock: true, code: 503, body: '{"code":"unavailable"}', headers: { 'Content-Type' => 'application/problem+json' })
+    end
+    provider = lambda do
+      calls += 1
+      raise 'signed out' if calls > 1
+
+      'access'
+    end
+    client = TradersPost::Client.new(token_provider: provider, http_client: http)
+    stream = client.stream(market: %w[AAPL], poll_interval: 0.01, sleeper: ->(_) {})
+    @streams << stream
+
+    error = assert_raises(TradersPost::TokenProviderError) { collect(stream) { nil } }
+    assert_equal 'signed out', error.cause.message
+    assert_equal 2, calls
+  end
+
   def test_a_refused_session_raises_the_api_error_and_keeps_the_ticket_out_of_it
     client = FakeClient.new(@gateway, %w[ok], error: TradersPost::ValidationError.new('streaming is not available', status: 422, code: 'streaming_not_available'))
     stream = Stream.new(client, market: %w[AAPL], poll_interval: 0.01)
@@ -915,10 +1083,10 @@ class StreamTest < Minitest::Test
   end
 
   def test_the_client_builds_a_stream_with_the_ca_file_and_options
-    client = TradersPost::Client.new('tp_pat_secret', base_url: 'http://127.0.0.1:1', ca_file: '/tmp/ca.pem')
+    client = TradersPost::Client.new('tp_pat_secret', base_url: 'http://127.0.0.1:1', ca_file: __FILE__)
     stream = client.stream(market: %w[AAPL])
 
-    assert_equal '/tmp/ca.pem', stream.ca_file
+    assert_equal __FILE__, stream.ca_file
     refute_includes stream.inspect, 'tp_pat_secret'
     assert_raises(TradersPost::InvalidArgumentError) { client.stream }
     assert_raises(TradersPost::InvalidArgumentError) { client.stream(market: []) }

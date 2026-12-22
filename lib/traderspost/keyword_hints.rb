@@ -9,20 +9,41 @@ module TradersPost
       resource.prepend(resource.const_set(:Hints, Module.new))
     end
 
+    # Each method is wrapped by one with the same parameters (so `method(:modify).parameters` and an editor show them) that also takes
+    # the unknown keywords, to name them.
     def method_added(name)
       super
       return unless public_method_defined?(name, false) && name != :initialize
 
-      keywords = instance_method(name).parameters.select { |type, _| %i[key keyreq].include?(type) }.map(&:last)
+      parameters = instance_method(name).parameters
+      keywords = parameters.select { |type, _| %i[key keyreq].include?(type) }.map(&:last)
       return if keywords.empty?
 
       group = self.name.to_s.split('::').last.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
-      self::Hints.send(:define_method, name) do |*arguments, **options, &block|
-        unknown = options.keys - keywords
-        raise KeywordHints.error(group, name, unknown, keywords) unless unknown.empty?
-
-        super(*arguments, **options, &block)
+      signature = parameters.filter_map do |type, parameter|
+        case type
+        when :req then parameter.to_s
+        when :opt then "#{parameter} = nil"
+        when :key then "#{parameter}: nil"
+        when :keyreq then "#{parameter}:"
+        end
       end
+      # a keyword may be a reserved word (`end:`), which only the binding can read
+      forwarded = parameters.filter_map do |type, parameter|
+        case type
+        when :req, :opt then parameter.to_s
+        when :key, :keyreq then "#{parameter}: binding.local_variable_get(:#{parameter})"
+        end
+      end
+      self::Hints.module_eval <<~RUBY, __FILE__, __LINE__ + 1
+        def #{name}(#{signature.join(', ')}, **unknown_keywords)
+          unless unknown_keywords.empty?
+            raise KeywordHints.error(#{group.inspect}, :#{name}, unknown_keywords.keys, #{keywords.inspect})
+          end
+
+          super(#{forwarded.join(', ')})
+        end
+      RUBY
     end
 
     def self.error(group, method, unknown, valid)
