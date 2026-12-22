@@ -42,7 +42,9 @@ module TradersPost
     # - `:reconnecting`: the client waits `wait` seconds and then connects again.
     # `wait` is the seconds before the next attempt and `attempt` its number, counted from 1 (the first reconnect after a connection that
     # stayed up is attempt 1, the next failed one 2, and so on); both are only set for `:reconnecting`.
-    Notice = Struct.new(:endpoint, :kind, :message, :wait, :attempt, keyword_init: true)
+    # `error` is what was raised, for `:session_failed` and `:renew_failed` and for the `:reconnecting` that follows a failure; its
+    # `cause` is what a token provider raised.
+    Notice = Struct.new(:endpoint, :kind, :message, :wait, :attempt, :error, keyword_init: true)
     # A socket ended. `action` is `:reconnect` (the client does it), `:stop` (idle or replaced: reconnect only when you want to) or
     # `:fatal` (access removed or a protocol error: the stream raises {StreamClosedError} next).
     Closed = Struct.new(:endpoint, :code, :reason, :action, keyword_init: true)

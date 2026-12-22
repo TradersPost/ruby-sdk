@@ -11,5 +11,5 @@ Generator version: 7.28.0
 =end
 
 module TradersPost
-  VERSION = '0.3.1'
+  VERSION = '0.4.0'
 end
