@@ -81,7 +81,8 @@ module TradersPost
       }
 
       if attributes.key?(:'would_close')
-        if (value = attributes[:'would_close']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'would_close']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'would_close'))
           self.would_close = value
         end
       else

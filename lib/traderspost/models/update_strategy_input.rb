@@ -895,7 +895,8 @@ module TradersPost
       end
 
       if attributes.key?(:'trading_windows')
-        if (value = attributes[:'trading_windows']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'trading_windows']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'trading_windows'))
           self.trading_windows = value
         end
       end
@@ -989,7 +990,8 @@ module TradersPost
       end
 
       if attributes.key?(:'tickers')
-        if (value = attributes[:'tickers']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'tickers']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'tickers'))
           self.tickers = value
         end
       end
@@ -999,7 +1001,8 @@ module TradersPost
       end
 
       if attributes.key?(:'limit_to_ip_addresses')
-        if (value = attributes[:'limit_to_ip_addresses']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'limit_to_ip_addresses']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'limit_to_ip_addresses'))
           self.limit_to_ip_addresses = value
         end
       end
@@ -1009,7 +1012,8 @@ module TradersPost
       end
 
       if attributes.key?(:'emails_to_notify')
-        if (value = attributes[:'emails_to_notify']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'emails_to_notify']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'emails_to_notify'))
           self.emails_to_notify = value
         end
       end

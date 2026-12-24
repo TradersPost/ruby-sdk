@@ -87,7 +87,8 @@ module TradersPost
       end
 
       if attributes.key?(:'changed')
-        if (value = attributes[:'changed']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'changed']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'changed'))
           self.changed = value
         end
       else

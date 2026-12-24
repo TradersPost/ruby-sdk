@@ -5,6 +5,10 @@ require 'json'
 module TradersPost
   # What the generated models are given on load. Not part of the public API.
   module ModelExtensions
+    # The members whose value is a secret: an address that accepts signals, a ticket that opens a stream. `to_s`, `inspect` and `pp`
+    # mask them; the reader, `to_h` and `to_json` give them, since they are the data asked for.
+    SECRETS = { 'TradersPost::WebhookUrl' => %i[url], 'TradersPost::StreamingEndpoint' => %i[ticket] }.freeze
+
     # The members that are set, by their wire names.
     # The times of the members are Time objects here, as the readers answer them; {#to_json} writes them as the API does.
     def to_h
@@ -20,7 +24,9 @@ module TradersPost
     def inspect
       members = self.class.acceptable_attribute_map.keys.filter_map do |name|
         value = public_send(name)
-        " #{name}=#{value.inspect}" unless value.nil?
+        next if value.nil?
+
+        " #{name}=#{SECRETS[self.class.name]&.include?(name) ? '[hidden]' : value.inspect}"
       end
 
       "#<#{self.class.name}#{members.join}>"
@@ -41,12 +47,13 @@ module TradersPost
   # Turns what the generated API methods refuse to send (a limit above its maximum, a required argument that is nil) into a
   # {InvalidArgumentError} with a readable message, so it is told apart from a mistake in the program.
   module ModelErrors
-    REFUSALS = /\A(invalid value for|.+ cannot be nil|the character length|the array length)/.freeze
+    REFUSALS = /\A(invalid value for|missing the required parameter|.+ cannot be nil|the character length|the array length)/i.freeze
 
     def self.translate
       yield
     rescue ArgumentError => e
-      raise unless REFUSALS.match?(e.message)
+      # an `on_response:` callback's own ArgumentError passes through, whatever it says
+      raise if e.equal?(Thread.current[Transport::CALLBACK_RAISED]) || !REFUSALS.match?(e.message)
 
       raise InvalidArgumentError, clean(e.message)
     end
@@ -77,6 +84,15 @@ module TradersPost
   end
 
   ApiModelBase.include(ModelExtensions)
+
+  class ApiModelBase
+    # The generated `to_s` prints every member of every nested model; this one is {ModelExtensions#inspect}, which masks secrets.
+    remove_method :to_s
+
+    def to_s
+      inspect
+    end
+  end
 
   class Signal
     # The payload as the models take it: snake_case symbol keys (`order_type`, `limit_price`), whichever style the API echoed it in

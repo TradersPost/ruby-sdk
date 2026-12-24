@@ -149,7 +149,8 @@ module TradersPost
       end
 
       if attributes.key?(:'subscription_modes')
-        if (value = attributes[:'subscription_modes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'subscription_modes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'subscription_modes'))
           self.subscription_modes = value
         end
       else
@@ -175,7 +176,8 @@ module TradersPost
       end
 
       if attributes.key?(:'subscriptions')
-        if (value = attributes[:'subscriptions']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'subscriptions']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'subscriptions'))
           self.subscriptions = value
         end
       else

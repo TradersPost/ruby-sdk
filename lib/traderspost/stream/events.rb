@@ -8,6 +8,8 @@ module TradersPost
     # server sent it (a Hash), so a field this gem does not know yet is still there. Decimals are Strings, as in the REST API.
     Hello = Struct.new(:endpoint, :ts, :session_id, :expires_at, :heartbeat_interval_ms, :limits, :accounts, :sources, :raw, keyword_init: true)
     Subscribed = Struct.new(:endpoint, :ts, :id, :subscription_id, :channels, :accounts, :sources, :rejected_symbols, :min_interval_ms, :raw, keyword_init: true)
+    # A subscription the server ended has `subscription_id`. One that lost its accounts while it still waited to be sent has the
+    # subscription's own `id` and no `subscription_id`.
     Unsubscribed = Struct.new(:endpoint, :ts, :id, :subscription_id, :raw, keyword_init: true)
     Modified = Struct.new(:endpoint, :ts, :id, :subscription_id, :raw, keyword_init: true)
     Reauthorized = Struct.new(:endpoint, :ts, :id, :expires_at, :raw, keyword_init: true)
@@ -37,15 +39,16 @@ module TradersPost
     # Something the client did or noticed, in a plain sentence in `message` (never a ticket or a token). `kind` is one of:
     # - `:session_failed`: a new session (`POST /v1/streaming/sessions`) could not be opened; the client retries after a back-off;
     # - `:connect_failed`: the socket could not be opened (network, TLS, proxy) or the handshake was refused;
-    # - `:renew_failed`: the session could not be renewed before it ends; the client tries again in 30 seconds, and reconnects if the session ends;
+    # - `:renew_failed`: the session could not be renewed before it ends; the client tries again after at least 30 seconds, and reconnects if the session ends;
     # - `:silent`: nothing arrived for `silence_limit` seconds, so the socket is closed and a reconnect follows;
+    # - `:no_endpoint`: the session has no address for an endpoint {Stream#subscribe} added, so that endpoint ends and the other goes on;
     # - `:reconnecting`: the client waits `wait` seconds and then connects again.
     # `wait` is the seconds before the next attempt and `attempt` its number, counted from 1 (the first reconnect after a connection that
     # stayed up is attempt 1, the next failed one 2, and so on); both are only set for `:reconnecting`.
-    # `error` is what was raised, for `:session_failed` and `:renew_failed` and for the `:reconnecting` that follows a failure; its
+    # `error` is what was raised, for `:session_failed`, `:renew_failed` and `:no_endpoint` (a {ConfigurationError}) and for the `:reconnecting` that follows a failure; its
     # `cause` is what a token provider raised.
     Notice = Struct.new(:endpoint, :kind, :message, :wait, :attempt, :error, keyword_init: true)
-    # A socket ended. `action` is `:reconnect` (the client does it), `:stop` (idle or replaced: reconnect only when you want to) or
+    # A socket ended. `action` is `:reconnect` (the client does it), `:stop` (idle with nothing subscribed) or
     # `:fatal` (access removed or a protocol error: the stream raises {StreamClosedError} next).
     Closed = Struct.new(:endpoint, :code, :reason, :action, keyword_init: true)
 

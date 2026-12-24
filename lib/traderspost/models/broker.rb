@@ -141,7 +141,8 @@ module TradersPost
       end
 
       if attributes.key?(:'modes')
-        if (value = attributes[:'modes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'modes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'modes'))
           self.modes = value
         end
       else
@@ -149,7 +150,8 @@ module TradersPost
       end
 
       if attributes.key?(:'powered_by')
-        if (value = attributes[:'powered_by']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'powered_by']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'powered_by'))
           self.powered_by = value
         end
       else
@@ -157,7 +159,8 @@ module TradersPost
       end
 
       if attributes.key?(:'asset_classes')
-        if (value = attributes[:'asset_classes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'asset_classes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'asset_classes'))
           self.asset_classes = value
         end
       else

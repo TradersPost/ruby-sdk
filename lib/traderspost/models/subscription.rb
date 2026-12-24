@@ -228,7 +228,8 @@ module TradersPost
       end
 
       if attributes.key?(:'tickers')
-        if (value = attributes[:'tickers']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'tickers']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'tickers'))
           self.tickers = value
         end
       else
@@ -248,7 +249,8 @@ module TradersPost
       end
 
       if attributes.key?(:'dropped_exit_legs')
-        if (value = attributes[:'dropped_exit_legs']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'dropped_exit_legs']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'dropped_exit_legs'))
           self.dropped_exit_legs = value
         end
       else

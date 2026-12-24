@@ -81,7 +81,8 @@ module TradersPost
       }
 
       if attributes.key?(:'would_cancel')
-        if (value = attributes[:'would_cancel']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'would_cancel']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'would_cancel'))
           self.would_cancel = value
         end
       else

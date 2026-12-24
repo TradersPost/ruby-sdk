@@ -2,11 +2,13 @@
 
 require 'json'
 require 'openssl'
+require 'set'
 require 'socket'
 require 'time'
 require 'timeout'
 require 'uri'
 require 'traderspost/stream/events'
+require 'traderspost/token_source'
 
 module TradersPost
   # `websocket-driver` is not installed. Streaming needs it; the REST client does not.
@@ -60,24 +62,29 @@ module TradersPost
   # than 408 and 429, on the session or on the socket's handshake) ends the stream with that error; only a handshake refused with 401 gets
   # one more try with a fresh session (a second refusal in a row ends it). A failed renewal waits at least 30 s,
   # doubling, and honours `Retry-After` in full (up to an hour). Subscriptions are sent again after every reconnect.
+  # The gateway limits how fast commands may come, so each connection writes 15 at once (subscribe, unsubscribe and reauthorize;
+  # not ping) and then one every 125 ms: more than 15 subscriptions take a moment to start (100 take about 11 seconds).
   #
   # `each` yields every message as a struct (see {TradersPost::Stream} constants) and {Notice} and {Closed} events for what the client did.
   # A message this version does not know arrives as {Unknown} with its `raw` hash; a field it does not know is in `raw`.
   #
   # Close codes: `4400` and `4403` raise {StreamClosedError} from `each`, and `4409` (replaced by a newer connection) raises its subclass
-  # {StreamReplacedError} (pass `reconnect_replaced: true` to reconnect instead); both end every endpoint. `4410` (idle) ends that
-  # endpoint and the client does not reconnect it; anything else reconnects.
+  # {StreamReplacedError} (pass `reconnect_replaced: true` to reconnect instead); both end every endpoint. `4410` (idle) reconnects
+  # while the endpoint has a subscription and otherwise ends that endpoint (a new {#subscribe} opens it again, unless it was the last
+  # one and the stream has ended); anything else reconnects.
   # `each` returns when every endpoint has ended or after {#stop}. A subscription the server refuses is delivered as an {ErrorMessage}
   # while another one is accepted or waiting; when none is left, `each` raises {StreamSubscriptionRefusedError} after it.
   #
   # Backpressure: events wait in a queue of `buffer` items. With `overflow: :block` (the default) a full queue stops the socket thread
   # reading, so a consumer that is too slow is eventually closed by the server with `4509` and the stream reconnects. With
-  # `overflow: :drop_oldest` the oldest queued event is dropped instead (counted by {#dropped}).
+  # `overflow: :drop_oldest` the oldest queued quote is dropped instead (counted by {#dropped}); when none is queued, the queue blocks.
   #
   # A stream is used once. {#stop} is safe from any thread, can be called any number of times, and ends every thread and socket.
   # Tokens and tickets are never written to an error message or a {Notice}.
   class Stream
     include Enumerable
+    # a stream holds the proxy with its password and a session with its tickets
+    include RedactedJson
 
     SUBPROTOCOL = 'traderspost.v1'
     MONOTONIC = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
@@ -93,6 +100,14 @@ module TradersPost
     MAX_RECONNECT_WAIT = 300
     # The longest wait the API can ask with `Retry-After` that is honored in full (a sanity cap: one hour).
     LONGEST_RETRY_AFTER = 3600
+    # The most reads of one turn of a socket before its pings, renewals, commands and {Stream#stop} are looked at again.
+    READS_PER_TURN = 16
+    # The commands of one connection: this many at once, then one every {COMMAND_INTERVAL} seconds. A ping is not one. The gateway takes
+    # 20 and then 10 a second, refuses the rest with `limit_exceeded` and closes a socket it has refused 50 times in a row (4429).
+    COMMAND_BURST = 15
+    COMMAND_INTERVAL = 0.125
+    # How long (seconds) {Stream#stop} waits for a session request, and so for a `token_provider:`, before it sends the thread `kill`.
+    SESSION_STOP_WAIT = 1
     # A session opened for one endpoint is shared with the other endpoint of the same stream when that one asks within this many seconds.
     SESSION_SHARE_WINDOW = 10
     SOCKET_ERRORS = [IOError, SystemCallError, SocketError, OpenSSL::SSL::SSLError, Timeout::Error].freeze
@@ -121,11 +136,13 @@ module TradersPost
       text = value.to_s.strip.then { |item| item.empty? ? nil : item }
       return nil if text.nil?
 
-      invalid = ConfigurationError.new("The gateway URL \"#{text}\" is not a ws, wss, http or https address with a host and no query, fragment or credentials.")
+      # the value is not repeated: it may hold a password
+      invalid = ConfigurationError.new('The gateway URL is not a ws, wss, http or https address with a host and no query, fragment or credentials.')
       uri = begin
         URI.parse(text)
       rescue URI::InvalidURIError
-        raise invalid
+        # the parser's error repeats the address, so it is not kept as the cause
+        raise invalid, cause: nil
       end
       scheme = GATEWAY_SCHEMES[uri.scheme.to_s.downcase]
       raise invalid if scheme.nil? || uri.host.to_s.empty? || uri.query || uri.fragment || uri.userinfo || uri.opaque
@@ -143,13 +160,13 @@ module TradersPost
       "#{gateway}#{moved.path}#{moved.query ? "?#{moved.query}" : ''}"
     end
 
-    # What went wrong, in words for a {Notice}: the API's own message for a {TradersPost::Error}, otherwise the exception's message, or
-    # its class name when it has none. Never a ticket or a token.
     # An answer a repeat cannot change: a 4xx other than a request timeout (408) or too many requests (429).
     def self.final_status?(status)
       !status.nil? && status.between?(400, 499) && ![408, 429].include?(status)
     end
 
+    # What went wrong, in words for a {Notice}: the API's own message for a {TradersPost::Error}, otherwise the exception's message, or
+    # its class name when it has none. Never a ticket or a token.
     def self.reason(error)
       text = error.message.to_s.strip.sub(/[.]+\z/, '')
       text.empty? ? error.class.name.to_s : text
@@ -159,7 +176,7 @@ module TradersPost
     # With `proxy:` (`http://[user:password@]host:port`) the socket is a tunnel the proxy opened with HTTP CONNECT; TLS runs inside it.
     def self.open_socket(uri, ca_file: nil, connect_timeout: 10, proxy: nil)
       port = uri.port || (uri.scheme == 'wss' ? 443 : 80)
-      tcp = proxy ? tunnel(URI(proxy), uri.hostname, port, connect_timeout) : Socket.tcp(uri.hostname, port, connect_timeout: connect_timeout)
+      tcp = proxy ? tunnel(ProxyAddress.tunnel(proxy), uri.hostname, port, connect_timeout) : Socket.tcp(uri.hostname, port, connect_timeout: connect_timeout)
       return tcp unless uri.scheme == 'wss'
 
       context = OpenSSL::SSL::SSLContext.new
@@ -179,13 +196,18 @@ module TradersPost
     # Asks the proxy for a tunnel to host:port and answers the connected socket.
     def self.tunnel(proxy, host, port, connect_timeout)
       socket = Socket.tcp(proxy.hostname, proxy.port || 80, connect_timeout: connect_timeout)
-      request = +"CONNECT #{host}:#{port} HTTP/1.1\r\nHost: #{host}:#{port}\r\n"
+      # an IPv6 address goes in brackets, which URI#hostname took off
+      authority = "#{host.include?(':') ? "[#{host}]" : host}:#{port}"
+      request = +"CONNECT #{authority} HTTP/1.1\r\nHost: #{authority}\r\n"
       if proxy.user
-        credentials = "#{URI.decode_www_form_component(proxy.user)}:#{URI.decode_www_form_component(proxy.password.to_s)}"
+        credentials = "#{ProxyAddress.userinfo(proxy.user)}:#{ProxyAddress.userinfo(proxy.password.to_s)}"
         request << "Proxy-Authorization: Basic #{[credentials].pack('m0')}\r\n"
       end
       socket.write("#{request}\r\n")
       head = read_proxy_answer(socket, connect_timeout)
+      # an answer cut off here would leave the rest of its headers in front of the tunnel
+      raise IOError, 'the proxy answered with headers that do not end' unless head.end_with?("\r\n\r\n")
+
       status = head[%r{\AHTTP/\d(?:\.\d)? (\d{3})}, 1]
       raise IOError, "the proxy refused the tunnel (HTTP #{status || 'unreadable answer'})" unless status == '200'
 
@@ -228,8 +250,9 @@ module TradersPost
 
             if @items.size < @limit
               break
-            elsif @overflow == :drop_oldest
-              @items.shift
+            elsif @overflow == :drop_oldest && (quote = @items.index { |queued| queued.is_a?(Quote) })
+              # only a quote is replaced by a later one: an order, a position or a notice is never dropped
+              @items.delete_at(quote)
               @dropped += 1
               break
             end
@@ -277,6 +300,12 @@ module TradersPost
         @pending = []
         @accepted = {}
         @dead = {}
+        # the command of each id as it was last written to a socket, the accounts ([id, mode]) that may be streamed, every one ever
+        # listed, and the ids sent one last time so that their refusal is told
+        @sent = {}
+        @access = Set.new
+        @listed = Set.new
+        @last_try = {}
         @mutex = Mutex.new
       end
 
@@ -289,7 +318,8 @@ module TradersPost
         @mutex.synchronize do
           next false unless @list.key?(id) && !@accepted[id] && !@dead[id]
 
-          @dead[id] = true
+          @last_try.delete(id) ? forget(id) : (@dead[id] = true)
+          true
         end
       end
 
@@ -303,12 +333,10 @@ module TradersPost
         @mutex.synchronize { @list.keys.any? { |id| !@dead[id] } }
       end
 
-      # The connection ended: each is sent again after the next hello.
+      # The connection ended: each is sent again after the next hello. A refused one stays refused until then, so it keeps no
+      # endpoint alive.
       def disconnected
-        @mutex.synchronize do
-          @accepted.clear
-          @dead.clear
-        end
+        @mutex.synchronize { @accepted.clear }
       end
 
       # The endpoint will not connect again.
@@ -332,28 +360,133 @@ module TradersPost
         @mutex.synchronize do
           return false unless @list.delete(id)
 
+          @accepted.delete(id)
+          @dead.delete(id)
+          @sent.delete(id)
+          @last_try.delete(id)
           @pending << [:unsubscribe, id]
           true
         end
       end
 
-      # Everything to subscribe to after a hello. What was queued before it is in the list already.
-      def replay
+      # The ids of everything to subscribe to after a hello, which lists `accounts`. What was queued before it is in the list already. An account
+      # an earlier hello listed and this one does not was removed while there was no socket, so it leaves the filters already sent.
+      def replay(accounts)
         @mutex.synchronize do
           @pending.clear
-          @list.values
+          @dead.clear
+          @last_try.clear
+          @access = pairs(accounts)
+          gone = @listed - @access
+          @listed.merge(@access)
+          # with nothing left it is sent as it was, so that the refusal tells the caller, and not sent after that
+          @list.keys.each { |id| narrow(id, gone) { @last_try[id] = true } if @sent.key?(id) }
+          @list.each_value { |command| @sent[command[:id]] = command }.keys
+        end
+      end
+
+      # The command of a queued subscribe as it is now, noted as the one written; nil when it was withdrawn meanwhile.
+      def write(id)
+        @mutex.synchronize do
+          command = @list[id]
+          @sent[id] = command if command
+          command
+        end
+      end
+
+      # `access.changed`: an account that was removed leaves the filters already sent ({#removed?}). One that comes back is not
+      # restored, as the gateway does not widen a narrowed subscription. Answers the ids that had nothing left and are forgotten.
+      def access_changed(added, removed)
+        @mutex.synchronize do
+          @access.merge(pairs(added))
+          @listed.merge(pairs(added))
+          lost = pairs(removed)
+          @access.subtract(lost)
+          dropped = []
+          @list.keys.each { |id| narrow(id, lost) { dropped << id && forget(id) } if @sent.key?(id) }
+          dropped
+        end
+      end
+
+      # The command to send once more when a `not_found` answers one that was narrowed after it was sent, else nil.
+      def narrowed_since_sent(id)
+        @mutex.synchronize do
+          command = @list[id]
+          next nil if command.nil? || @accepted[id] || !@sent.key?(id) || command.equal?(@sent[id])
+
+          @sent[id] = command
         end
       end
 
       def take_pending
-        @mutex.synchronize { @pending.shift(@pending.size) }
+        @mutex.synchronize do
+          @pending.shift(@pending.size).each { |operation, value| @sent[value[:id]] = value if operation == :subscribe }
+        end
+      end
+
+      private
+
+      def pairs(accounts)
+        accounts.grep(Hash).to_set { |account| [account['connection_account_id'].to_s, account['mode'].to_s] }
+      end
+
+      # An entry of `accounts:` is an id, or a Hash with `connection_account_id` and, to mean one mode, `mode`. One with a mode is
+      # removed with that pair, one without only when no mode of the account is left.
+      def removed?(account, lost)
+        entry = account.is_a?(Hash) ? account.transform_keys(&:to_s) : { 'connection_account_id' => account }
+        id = entry['connection_account_id'].to_s
+        return lost.include?([id, entry['mode'].to_s]) if entry['mode']
+
+        lost.any? { |gone, _| gone == id } && @access.none? { |held, _| held == id }
+      end
+
+      # Takes the removed accounts out of the filter of a subscription, in a copy: the list of the caller stays. An empty list is
+      # never sent, and leaving the key out would ask for every account, so without a source either the block says what happens.
+      def narrow(id, lost)
+        command = @list[id]
+        return if command[:accounts].nil?
+
+        accounts = Array(command[:accounts])
+        left = accounts.reject { |account| removed?(account, lost) }
+        return if left.size == accounts.size
+
+        if !left.empty?
+          @list[id] = command.merge(accounts: left)
+        elsif !Array(command[:sources]).empty?
+          @list[id] = command.reject { |key, _| key == :accounts }
+        else
+          yield
+        end
+      end
+
+      def forget(id)
+        [@list, @accepted, @dead, @sent].each { |held| held.delete(id) }
       end
     end
 
     # What one attempt to run an endpoint ended with.
-    Result = Struct.new(:code, :reason, :retry_after, :goodbye_ms, :fatal, :refused_401, :hello, :error, keyword_init: true)
+    Result = Struct.new(:code, :reason, :retry_after, :goodbye_ms, :fatal, :refused_401, :hello_at, :error, :ended, keyword_init: true)
+
+    # What one connection may still send at once ({COMMAND_BURST}), filling up by one every {COMMAND_INTERVAL} seconds.
+    class Allowance
+      def initialize
+        @left = COMMAND_BURST
+        @at = nil
+      end
+
+      def ready?(now)
+        @left = [COMMAND_BURST, @left + ((now - (@at || now)) / COMMAND_INTERVAL)].min
+        @at = now
+        @left >= 1
+      end
+
+      def take
+        @left -= 1
+      end
+    end
 
     # One socket: handshake, hello, subscribe, ping, silence check, renewal, close. Everything that writes runs on the one reader thread.
+    # Commands wait in a queue for the allowance; nothing waits for it, so reads, pings and closing go on meanwhile.
     class Connection
       def initialize(stream, name, endpoint, subprotocol, subscriptions)
         @stream = stream
@@ -363,13 +496,15 @@ module TradersPost
         @subscriptions = subscriptions
         @subscription_ids = {}
         @unsubscribe_on_answer = {}
+        @waiting = []
+        @allowance = Allowance.new
         @closed = nil
         @head = String.new(encoding: Encoding::BINARY)
         @head_done = false
         @retry_after = nil
         @goodbye_ms = nil
         @renew_at = nil
-        @hello = false
+        @hello_at = nil
         @counter = 0
       end
 
@@ -386,10 +521,10 @@ module TradersPost
           end
         end
         if Stream.final_status?(@handshake_status)
-          return Result.new(fatal: handshake_error(@handshake_status), refused_401: @handshake_status == 401)
+          return Result.new(fatal: handshake_error(@handshake_status), refused_401: @handshake_status == 401, retry_after: @retry_after)
         end
 
-        Result.new(code: @closed.code, reason: @closed.reason, retry_after: @retry_after, goodbye_ms: @goodbye_ms, hello: @hello)
+        Result.new(code: @closed.code, reason: @closed.reason, retry_after: @retry_after, goodbye_ms: @goodbye_ms, hello_at: @hello_at)
       rescue *SOCKET_ERRORS => e
         @stream.emit(Notice.new(endpoint: @name, kind: :connect_failed, message: "Could not connect to the #{@name} stream: #{Stream.reason(e)}."))
         Result.new(code: nil, retry_after: @retry_after)
@@ -402,8 +537,7 @@ module TradersPost
       # The error of a handshake the gateway refused with a status no reconnect fixes (a bad ticket, a revoked token).
       def handshake_error(status)
         message = "the #{@name} stream refused the connection: HTTP #{status}"
-        klass = { 401 => AuthenticationError, 402 => PermissionError, 403 => PermissionError }.fetch(status, TradersPost::Error)
-        klass.new(message, status: status)
+        Transport.error_class(status).new(message, status: status, retry_after: @retry_after)
       end
 
       def loop_on(io, uri)
@@ -448,7 +582,8 @@ module TradersPost
         ready = (io.respond_to?(:pending) && io.pending.positive?) || IO.select([io], nil, nil, @stream.poll_interval)
         return unless ready
 
-        loop do
+        # Bounded: a socket that always has more must not starve the timers. What is left is read on the next turn, in order.
+        READS_PER_TURN.times do
           chunk = io.read_nonblock(16_384, exception: false)
           if chunk.nil?
             @closed ||= Closed.new(endpoint: @name, code: 1006, reason: 'connection closed', action: :reconnect)
@@ -474,37 +609,55 @@ module TradersPost
 
         status = @head[/\AHTTP\/\d(?:\.\d)? (\d{3})/n, 1]
         @handshake_status = status.to_i if status
-        value = @head[0, index][/^retry-after:[ \t]*(\d+(?:\.\d+)?)/i, 1]
-        @retry_after = value.to_f if value
+        value = @head[0, index][/^retry-after:[ \t]*([^\r\n]*)/i, 1]
+        @retry_after = Transport.retry_after_seconds(value.strip, @stream.wall.call) if value
       end
 
       def received(driver, text)
         event = Parser.parse(@name, text)
+        unwritten = []
         case event
         when Hello
-          @hello = true
+          @hello_at = @stream.now
+          @stream.greeted!
           @subscription_ids = {}
-          @subscriptions.replay.each { |command| driver.text(JSON.generate(command)) }
+          @subscriptions.replay(event.accounts).each { |id| @waiting << [:subscribe, id] }
+          write_waiting(driver)
           schedule_renewal(event.expires_at)
+        when AccessChanged
+          unwritten = withdraw_waiting(@subscriptions.access_changed(event.added, event.removed))
         when Subscribed
-          answered(driver, event)
+          answered(event)
         when Reauthorized
           schedule_renewal(event.expires_at)
         when Unsubscribed
           ended = @subscription_ids.key(event.subscription_id)
-          @subscriptions.ended(ended) if ended
+          if ended
+            @subscriptions.ended(ended)
+            # an unsubscribe of it that still waits has nothing left to end
+            @subscription_ids.delete(ended)
+          end
         when Goodbye
           @goodbye_ms = event.reconnect_after_ms
+        when ErrorMessage
+          narrowed = event.code == 'not_found' && @subscriptions.narrowed_since_sent(event.id)
+          # sent before the change that removed one of its accounts, and refused whole for it: not a refusal to report
+          return @waiting << [:subscribe, event.id] if narrowed
         end
         refused = event.is_a?(ErrorMessage) && @subscriptions.refused(event.id)
         deliver(event)
+        # the gateway never heard of these, so what it says for one it held is said here
+        unwritten.each { |id| deliver(Unsubscribed.new(endpoint: @name, id: id, raw: { 'type' => 'unsubscribed', 'id' => id })) }
         stop_if_nothing_is_left(event) if refused
       end
 
-      def stop_if_nothing_is_left(error)
-        return if @stream.subscribed?
+      # Takes the subscribes of `ids` that still wait out of the queue, and answers their ids.
+      def withdraw_waiting(ids)
+        ids.select { |id| @waiting.delete([:subscribe, id]) }
+      end
 
-        @stream.fail!(StreamSubscriptionRefusedError.new(
+      def stop_if_nothing_is_left(error)
+        @stream.fail_if_nothing_is_left!(StreamSubscriptionRefusedError.new(
                         "the #{@name} stream: the subscription #{error.id} was refused with #{error.code}: #{error.message.to_s.sub(/\.\z/, '')}. No other subscription is live.",
                         subscription_id: error.id, endpoint: @name
                       ))
@@ -517,36 +670,55 @@ module TradersPost
         @last_seen += @stream.now - started
       end
 
-      def answered(driver, event)
+      def answered(event)
         @subscriptions.accepted(event.id)
         @subscription_ids[event.id] = event.subscription_id
-        send_unsubscribe(driver, event.id) if @unsubscribe_on_answer.delete(event.id)
+        @waiting << [:unsubscribe, event.id] if @unsubscribe_on_answer.delete(event.id)
       end
 
-      def apply_pending(driver)
+      def apply_pending
         @subscriptions.take_pending.each do |operation, value|
           if operation == :subscribe
-            driver.text(JSON.generate(value))
+            @waiting << [:subscribe, value[:id]]
           elsif @subscription_ids.key?(value)
-            send_unsubscribe(driver, value)
+            @waiting << [:unsubscribe, value]
           else
             @unsubscribe_on_answer[value] = true
           end
         end
       end
 
-      def send_unsubscribe(driver, id)
-        driver.text(JSON.generate(op: 'unsubscribe', id: next_id('u'), subscription_id: @subscription_ids.delete(id)))
+      # Writes what waits, oldest first, as far as the allowance goes.
+      def write_waiting(driver)
+        until @waiting.empty? || !@allowance.ready?(@stream.now)
+          command = command_for(*@waiting.shift)
+          next if command.nil?
+
+          @allowance.take
+          driver.text(JSON.generate(command))
+        end
+      end
+
+      # Built when it is written; nil when nothing is left to say (a subscription withdrawn or ended while it waited).
+      def command_for(operation, value)
+        case operation
+        when :subscribe then @subscriptions.write(value)
+        when :unsubscribe
+          subscription_id = @subscription_ids.delete(value)
+          { op: 'unsubscribe', id: next_id('u'), subscription_id: subscription_id } if subscription_id
+        when :reauthorize then { op: 'reauthorize', id: next_id('r'), ticket: value }
+        end
       end
 
       def schedule_renewal(expires_at)
         @renew_failures = 0
         # `renew_before` seconds ahead of the end, but never sooner than half the time left or ten seconds from now: a session that lasts
-        # less than `renew_before` (or a client clock that runs ahead) must not be renewed in a loop.
+        # less than `renew_before` must not be renewed in a loop. An end that is missing, unreadable or not ahead (a client clock that
+        # runs ahead too) schedules nothing: the gateway closes the socket then, and the reconnect takes over.
         @renew_at = begin
           now = @stream.wall.call
           left = Time.parse(expires_at) - now
-          now + [left - @stream.renew_before, left / 2, MIN_RENEW_WAIT].max
+          now + [left - @stream.renew_before, left / 2, MIN_RENEW_WAIT].max if left.positive?
         rescue ArgumentError, TypeError
           nil
         end
@@ -559,21 +731,23 @@ module TradersPost
           @closed = Closed.new(endpoint: @name, code: 1006, reason: 'silent', action: :reconnect)
           return
         end
-        return unless @hello
+        return unless @hello_at
 
         if now - @last_ping >= @stream.ping_interval
           @last_ping = now
           driver.text(JSON.generate(op: 'ping', id: next_id('p')))
         end
-        apply_pending(driver)
-        renew(driver) if @renew_at && @stream.wall.call >= @renew_at
+        apply_pending
+        renew if @renew_at && @stream.wall.call >= @renew_at
+        write_waiting(driver)
       end
 
-      def renew(driver)
+      def renew
         @renew_at = nil
         session = @stream.session_for(@name)
-        ticket = session.endpoints&.public_send(@name)&.ticket
-        driver.text(JSON.generate(op: 'reauthorize', id: next_id('r'), ticket: ticket)) if ticket
+        ticket = session&.endpoints&.public_send(@name)&.ticket
+        # in front of what waits: the session is running out, and a ticket is short-lived
+        @waiting.unshift([:reauthorize, ticket]) if ticket
       rescue TradersPost::Error => e
         # An answer a repeat cannot change ends the renewals: the session runs out and the reconnect meets the same answer and stops.
         # Otherwise the next try waits what the API asked, and at least a back-off of 30 s, doubling to 5 minutes.
@@ -593,6 +767,10 @@ module TradersPost
     # One endpoint for good: session, connection, close code policy, back-off.
     class Runner
       attr_reader :subscriptions
+      # Ended as idle, or without an address: the next subscribe runs it again.
+      attr_accessor :retired
+      # Added by {Stream#subscribe}: a session without its address ends it alone.
+      attr_accessor :added
 
       def initialize(stream, name, subscriptions)
         @stream = stream
@@ -603,22 +781,19 @@ module TradersPost
       def run
         attempt = 0
         refused = 0
-        @greeted = false # some connection of this endpoint has said hello
         until @stream.stopped?
-          started = @stream.now
           result = attempt_once
-          break if @stream.stopped?
+          break if @stream.stopped? || result.ended
 
-          @greeted = true if result.hello
-          refused = 0 if result.hello
+          refused = 0 if result.hello_at
           # A refused handshake of 401 may be a ticket that ran out: one more try with a fresh session, a second refusal in a row ends it.
           if result.refused_401 && refused.zero?
             refused += 1
-            result = Result.new(retry_after: result.retry_after, error: result.error)
+            result = Result.new(retry_after: result.retry_after, error: result.fatal)
           end
           break if finish?(result)
 
-          attempt = 0 if @stream.now - started > STABLE_AFTER
+          attempt = 0 if result.hello_at && @stream.now - result.hello_at > STABLE_AFTER
           attempt += 1
           if @stream.max_attempts && attempt > @stream.max_attempts
             @stream.fail!(ConnectionError.new("the #{@name} stream could not stay connected after #{@stream.max_attempts} attempts"))
@@ -638,18 +813,27 @@ module TradersPost
 
       def attempt_once
         session = @stream.session_for(@name)
+        return Result.new(ended: true) if session.nil?
+
         endpoint = session.endpoints&.public_send(@name)
-        if endpoint.nil?
-          return Result.new(fatal: ConfigurationError.new(missing_endpoint_message))
-        end
+        return no_endpoint if endpoint.nil?
 
         Connection.new(@stream, @name, endpoint, session.subprotocol || SUBPROTOCOL, @subscriptions).run
       rescue TradersPost::Error => e
         # a provider that fails a stream that never connected ends it: once connected it is retried, like any other failure to connect
-        return Result.new(fatal: e) if Stream.final_status?(e.status) || (!@greeted && e.is_a?(TokenProviderError))
+        return Result.new(fatal: e) if Stream.final_status?(e.status) || (!@stream.greeted? && e.is_a?(TokenProviderError))
 
         @stream.emit(Notice.new(endpoint: @name, kind: :session_failed, message: "A new session could not be opened: #{Stream.reason(e)}.", error: e))
         Result.new(retry_after: e.retry_after, error: e)
+      end
+
+      # An endpoint the stream was built with ends the stream; one {Stream#subscribe} added ends alone while another is subscribed.
+      def no_endpoint
+        error = ConfigurationError.new(missing_endpoint_message)
+        return Result.new(fatal: error) unless added && @stream.drop(self)
+
+        @stream.emit(Notice.new(endpoint: @name, kind: :no_endpoint, message: "#{error.message}.", error: error))
+        Result.new(ended: true)
       end
 
       # The session has no address for this endpoint. For `trading` that is a token without `stream:trading`, or a session none of whose
@@ -675,7 +859,6 @@ module TradersPost
         return false if code.nil?
 
         action = action_for(code)
-        @subscriptions.close if action == :stop
         @stream.emit(Closed.new(endpoint: @name, code: code, reason: result.reason, action: action))
         if action == :fatal
           error = code == 4409 ? StreamReplacedError : StreamClosedError
@@ -686,7 +869,8 @@ module TradersPost
 
       def action_for(code)
         return :fatal if FATAL_CODES.include?(code)
-        return :stop if code == 4410
+        # idle: connect again while there is something to watch
+        return(@stream.retire(self) ? :stop : :reconnect) if code == 4410
         return(@stream.reconnect_replaced ? :reconnect : :fatal) if code == 4409
 
         :reconnect
@@ -699,7 +883,7 @@ module TradersPost
         backoff = [MIN_RECONNECT_WAIT, [30, 2**attempt].min + @stream.jitter.call].max
         asked = if result.goodbye_ms
                   seconds = result.goodbye_ms / 1000.0
-                  seconds + (seconds * 1.5 * @stream.jitter.call)
+                  [seconds + (seconds * 1.5 * @stream.jitter.call), LONGEST_RETRY_AFTER].min
                 elsif result.retry_after
                   [result.retry_after, LONGEST_RETRY_AFTER].min
                 else
@@ -738,25 +922,31 @@ module TradersPost
                    gateway_url: nil, socket_factory: nil, clock: nil, wall_clock: nil, sleeper: nil, jitter: nil, poll_interval: 0.25)
       raise InvalidArgumentError, 'overflow must be :block or :drop_oldest' unless %i[block drop_oldest].include?(overflow)
       raise InvalidArgumentError, 'buffer must be a positive Integer' unless buffer.is_a?(Integer) && buffer.positive?
+      { ping_interval: ping_interval, silence_limit: silence_limit }.each do |option, value|
+        raise InvalidArgumentError, "#{option} must be a positive number of seconds" unless value.is_a?(Numeric) && value.positive?
+      end
 
       commands = { market: market_command(market, 'm1'), trading: trading_command(trading, 't1') }.compact
       raise InvalidArgumentError, 'ask for at least one stream: market: (symbols) or trading: true' if commands.empty?
 
-      @runners = commands.to_h { |name, command| [name, Runner.new(self, name, Subscriptions.new(name == :market ? 'm' : 't', [command]))] }
+      @runners = commands.to_h { |name, command| [name, new_runner(name, [command])] }
 
       @gateway_url = Stream.gateway_base(gateway_url)
+      # an empty value is no proxy, as for REST calls
+      @proxy = proxy.to_s.empty? ? nil : proxy
+      ProxyAddress.tunnel(@proxy) if @proxy
       Stream.load_driver!
       @client = client
       @queue = EventQueue.new(buffer, overflow)
       @reconnect_replaced = reconnect_replaced
       @session_mutex = Mutex.new
-      @shared_session = nil
+      @session_request = nil
+      @session_threads = []
       @ping_interval = ping_interval
       @silence_limit = silence_limit
       @renew_before = renew_before
       @max_attempts = max_attempts
-      @ca_file = ca_file
-      @proxy = proxy
+      @ca_file = CaFile.check(ca_file)
       @connect_timeout = connect_timeout
       @socket_factory = socket_factory || Stream.method(:open_socket)
       @clock = clock || MONOTONIC
@@ -768,6 +958,7 @@ module TradersPost
       @cv = ConditionVariable.new
       @stopped = false
       @started = false
+      @greeted = false
       @running = 0
       @error = nil
       @threads = []
@@ -792,7 +983,8 @@ module TradersPost
       end
     end
 
-    # Ends every socket and thread. Safe from any thread, and safe to call again.
+    # Ends every socket and thread (but see {#stop_session_requests} for a request libcurl is waiting in). Safe from any thread, and
+    # safe to call again.
     def stop
       @mutex.synchronize do
         @stopped = true
@@ -805,12 +997,23 @@ module TradersPost
 
         thread.kill unless thread.join(5)
       end
+      stop_session_requests
       nil
     end
     alias close stop
 
     def stopped?
       @stopped
+    end
+
+    # Whether some connection of the stream, on either endpoint, has said hello. @api private
+    def greeted?
+      @greeted
+    end
+
+    # @api private
+    def greeted!
+      @greeted = true
     end
 
     # How many events `overflow: :drop_oldest` dropped.
@@ -821,17 +1024,34 @@ module TradersPost
     def inspect
       "#<#{self.class.name} endpoints=#{@runners.keys.inspect} stopped=#{@stopped}>"
     end
+    alias to_s inspect
 
     # Adds a subscription while the stream runs (or before it starts). It is sent on the live socket within one poll interval and
     # again after every reconnect. `spec` is what `market:` or `trading:` take. Answers the id the server echoes in `Subscribed`.
-    # @param endpoint [:market, :trading] one the stream was built with
+    # An endpoint the stream is not on yet is connected for it.
+    # @param endpoint [:market, :trading]
     # @return [String] the id to pass to {#unsubscribe}
     def subscribe(endpoint, spec = true)
-      runner = runner_for(endpoint)
-      raise InvalidArgumentError, 'the stream is stopped' if @stopped
+      name = endpoint.to_sym
+      raise InvalidArgumentError, 'the endpoint of a subscription is :market or :trading' unless %i[market trading].include?(name)
 
-      runner.subscriptions.add do |id|
-        endpoint.to_sym == :market ? market_command(spec, id) : trading_command(spec, id)
+      @mutex.synchronize do
+        raise InvalidArgumentError, 'the stream is stopped' if @stopped
+        raise InvalidArgumentError, 'the stream has ended: build a new one with client.stream' if @started && @running.zero?
+
+        runner = @runners[name] || new_runner(name).tap { |new| new.added = true }
+        id = runner.subscriptions.add do |new_id|
+          command = name == :market ? market_command(spec, new_id) : trading_command(spec, new_id)
+          command || raise(InvalidArgumentError, "#{name}: needs a subscription")
+        end
+        if @runners.key?(name)
+          revive(runner) if runner.retired
+        else
+          # Replaced, not changed: other threads read it without the lock.
+          @runners = @runners.merge(name => runner)
+          revive(runner) if @started
+        end
+        id
       end
     end
 
@@ -859,17 +1079,38 @@ module TradersPost
     # The session for an endpoint: one request for the stream. A session holds a ticket for each endpoint, so the second endpoint asking
     # within {SESSION_SHARE_WINDOW} seconds of the first (the start, a renewal at the same time, a gateway restart) uses the same
     # session; a ticket is used once, so an endpoint that comes back later opens its own.
+    # The request runs on its own thread, so {#stop} does not wait long for it: answers nil once the stream is stopped.
     def session_for(name)
-      @session_mutex.synchronize do
-        shared = @shared_session
-        if shared && !shared[:taken].include?(name) && now - shared[:at] <= SESSION_SHARE_WINDOW
-          shared[:taken] << name
-          return shared[:session]
-        end
+      until stopped?
+        request, own = @session_mutex.synchronize { session_request(name) }
+        break if request.nil?
 
-        session = @client.streaming.open
-        @shared_session = { session: session, at: now, taken: [name] }
-        session
+        @mutex.synchronize { @cv.wait(@mutex) until request[:done] || @stopped }
+        next unless request[:done]
+        return request[:session] unless request[:error]
+        # the one that shared a failed request asks for itself
+        raise request[:error] if own
+      end
+      nil
+    end
+
+    # Ends an endpoint the server closed as idle, unless a subscription is still to be served; a later {#subscribe} runs it again.
+    def retire(runner)
+      @mutex.synchronize do
+        next false if runner.subscriptions.live?
+
+        runner.subscriptions.close
+        runner.retired = true
+      end
+    end
+
+    # Ends an endpoint without an address, unless the stream would be left with no subscription.
+    def drop(runner)
+      @mutex.synchronize do
+        next false unless @runners.each_value.any? { |other| other != runner && other.subscriptions.live? }
+
+        runner.subscriptions.close
+        runner.retired = true
       end
     end
 
@@ -889,12 +1130,19 @@ module TradersPost
     end
 
     def fail!(error)
-      @mutex.synchronize do
-        @error ||= error
-        @stopped = true
-        @cv.broadcast
-      end
+      @mutex.synchronize { stop_with(error) }
       @queue.close(drain: true)
+    end
+
+    # Ends the stream unless a subscription is still to be served: looked at and stopped under the lock {#subscribe} takes.
+    def fail_if_nothing_is_left!(error)
+      failed = @mutex.synchronize do
+        next false if subscribed?
+
+        stop_with(error)
+        true
+      end
+      @queue.close(drain: true) if failed
     end
 
     def runner_done
@@ -904,23 +1152,84 @@ module TradersPost
 
     private
 
+    # Called with the mutex held.
+    def stop_with(error)
+      @error ||= error
+      @stopped = true
+      @cv.broadcast
+    end
+
+    # The request an endpoint takes its session from, and whether this call made it. Called with the session mutex held.
+    def session_request(name)
+      last = @session_request
+      # read together, under the lock {#finish} writes them with
+      done, error, at = @mutex.synchronize { last&.values_at(:done, :error, :at) }
+      if last && !last[:taken].include?(name) && !error && (!done || now - at <= SESSION_SHARE_WINDOW)
+        last[:taken] << name
+        return [last, false]
+      end
+      # looked at under the lock {#stop} takes the threads with, so none starts behind its back
+      return nil if stopped?
+
+      request = @session_request = { taken: [name] }
+      @session_threads.select!(&:alive?)
+      @session_threads << Thread.new { open_session(request) }
+      [request, true]
+    end
+
+    # A session request may sit in a `token_provider:` for ever: it gets a moment to end by itself (a token being refreshed is then not
+    # cut off), and its thread is sent `kill` after that. Ruby code ends there; a request waiting in libcurl cannot be interrupted, so
+    # its thread ends when the request does, by its `timeout:` at the latest, and a program that exits meanwhile waits for it.
+    def stop_session_requests
+      deadline = MONOTONIC.call + SESSION_STOP_WAIT
+      @session_mutex.synchronize { @session_threads.dup }.each do |thread|
+        next if thread == Thread.current || thread.join([deadline - MONOTONIC.call, 0].max)
+
+        thread.kill
+        thread.join(0.1)
+      end
+    end
+
+    def open_session(request)
+      session = @client.streaming.open
+      finish(request, session: session, at: now)
+    rescue Exception => e # raised again by the thread that waits for it
+      finish(request, error: e)
+    end
+
+    def finish(request, result)
+      @mutex.synchronize do
+        request.merge!(result, done: true)
+        @cv.broadcast
+      end
+    end
+
     def start
       @mutex.synchronize do
         raise InvalidArgumentError, 'a stream is used once: build a new one with client.stream' if @started || @stopped
 
         @started = true
         @running = @runners.size
-        @threads = @runners.values.map do |runner|
-          Thread.new do
-            Thread.current.report_on_exception = false
-            runner.run
-          end
-        end
+        @threads = @runners.values.map { |runner| run_thread(runner) }
       end
     end
 
-    def runner_for(endpoint)
-      @runners.fetch(endpoint.to_sym) { raise InvalidArgumentError, "this stream has no #{endpoint} endpoint: build it with #{endpoint}: or #{endpoint}: true" }
+    # Called with the mutex held.
+    def revive(runner)
+      runner.retired = false
+      @running += 1
+      @threads << run_thread(runner)
+    end
+
+    def run_thread(runner)
+      Thread.new do
+        Thread.current.report_on_exception = false
+        runner.run
+      end
+    end
+
+    def new_runner(name, commands = [])
+      Runner.new(self, name, Subscriptions.new(name == :market ? 'm' : 't', commands))
     end
 
     def market_command(spec, id)
@@ -930,7 +1239,7 @@ module TradersPost
       raise InvalidArgumentError, 'market: takes an Array of symbols or a Hash' unless spec.is_a?(Hash)
 
       spec = spec.transform_keys(&:to_sym)
-      raise InvalidArgumentError, 'market: needs symbols: or sources:' if Array(spec[:symbols]).empty? && Array(spec[:sources]).empty?
+      raise InvalidArgumentError, 'market: needs symbols:' if Array(spec[:symbols]).empty?
 
       subscribe_command(id, %w[quotes], spec, %i[symbols sources accounts min_interval_ms])
     end
@@ -948,7 +1257,36 @@ module TradersPost
     def subscribe_command(id, channels, spec, keys)
       command = { op: 'subscribe', id: id, channels: channels }
       keys.each { |key| command[key] = spec[key] unless spec[key].nil? }
-      command
+      check_sendable(command)
+      command[:accounts] = command[:accounts].map { |account| lower_case_id(account) } if command[:accounts].is_a?(Array)
+      frozen_copy(command)
+    end
+
+    # A command is written in its turn, maybe seconds later on the thread of the socket, where one that cannot be written would end the
+    # stream: it is refused here, to whoever made it.
+    def check_sendable(command)
+      JSON.generate(command)
+    rescue JSON::GeneratorError, EncodingError
+      raise InvalidArgumentError, 'a subscription holds a value that cannot be sent as JSON (text that is not valid UTF-8, or NaN)'
+    end
+
+    # The gateway compares account ids as they are written, in lower case; REST takes either.
+    def lower_case_id(account)
+      case account
+      when String then account.downcase
+      when Hash then account.to_h { |key, value| [key, key.to_s == 'connection_account_id' ? value.to_s.downcase : value] }
+      else account
+      end
+    end
+
+    # The command is replayed after every reconnect: a copy, so that what the caller does with their lists later changes nothing.
+    def frozen_copy(value)
+      case value
+      when Hash then value.transform_values { |inner| frozen_copy(inner) }.freeze
+      when Array then value.map { |inner| frozen_copy(inner) }.freeze
+      when String then value.dup.freeze
+      else value
+      end
     end
   end
 end

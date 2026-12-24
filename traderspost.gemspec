@@ -24,7 +24,8 @@ Gem::Specification.new do |s|
 
   # Bundled gems since Ruby 3.4 and 3.5: under Bundler they are loadable only when declared.
   s.add_runtime_dependency 'bigdecimal', '>= 3.0', '< 5'
-  s.add_runtime_dependency 'logger', '>= 1.4', '< 3'
+  # 1.4.0 cannot be required: it ships without its version file.
+  s.add_runtime_dependency 'logger', '>= 1.4.1', '< 3'
   s.add_runtime_dependency 'typhoeus', '~> 1.0', '>= 1.0.1'
   # A gem cannot declare an optional dependency: `client.stream` needs this one, which a REST-only program never loads. The README and the
   # error `client.stream` raises name the Gemfile line to add.

@@ -38,6 +38,8 @@ module TradersPost
 
   # `client.with_response`: the client's resources, answering a {Response} instead of the bare result. Not part of the public API.
   class ResponseClient
+    include RedactedJson
+
     def initialize(client, names)
       @resources = names.to_h { |name| [name, ResponseResource.new(client.public_send(name))] }
     end
@@ -64,10 +66,11 @@ module TradersPost
 
     def method_missing(name, *args, **options, &block)
       return super unless @resource.respond_to?(name)
-      return @resource.public_send(name, *args, **options, &block) if name.to_s.end_with?('_all')
-
       Thread.current[Transport::LAST_RESPONSE] = nil
       data = @resource.public_send(name, *args, **options, &block)
+      # A `list_all` answers an enumerator, which makes its calls later: there is no one answer to report.
+      return data if data.is_a?(Enumerator)
+
       Response.new(data, Thread.current[Transport::LAST_RESPONSE])
     end
 

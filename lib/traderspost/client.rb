@@ -10,6 +10,8 @@ module TradersPost
   # The client never retries a call: a failure raises a {TradersPost::Error} with everything needed to decide (status, headers, body,
   # `retry_after`, `idempotency_key`), and the caller repeats the call or not.
   class Client
+    include RedactedJson
+
     DEFAULT_BASE_URL = 'https://api.traderspost.io'
     DEFAULT_TIMEOUT = 30
 
@@ -44,12 +46,15 @@ module TradersPost
     #   streaming session is opened, and never cached. It does not refresh anything by itself
     # @param base_url [String, nil] the API's address, for a test server; the production API when omitted. It is never read from the
     #   environment, so a stray variable cannot point a real token at another server
-    # @param timeout [Numeric] seconds a call may take, in total
+    # @param timeout [Numeric] seconds a call may take, in total: finite and positive, and taken as 86400 at most.
+    #   Opening the connection gets 80% of it, 10 seconds at most
     # @param http_client [#call, nil] sends a prepared `Typhoeus::Request` and answers a `Typhoeus::Response`: a stub in a test, or
-    #   `->(request) { request.run }` with your own hooks. The default runs the request.
+    #   `->(request) { request.run }` with your own hooks. The default runs the request. Since yours may try more than once, a write it
+    #   answers without a status is of unknown outcome, never "not sent".
     # @param user_agent [String, nil] appended to the User-Agent of every request
     # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA; streams trust it too
-    # @param proxy [String, nil] an HTTP proxy, `http://host:port`
+    # @param proxy [String, nil] a proxy as libcurl reads one, `[scheme://][user:password@]host[:port]` (http, https, socks4, socks5...); streams take an `http://` one only;
+    #   `''` uses none at all, not even one of the environment
     # @param gateway_url [String, nil] streams only: connect to this WebSocket gateway (`wss://relay.internal:8443`, or with a path,
     #   `wss://proxy.example/tp`) instead of the address a session names; its scheme, host and port replace the session's, and its path is kept
     #   as a prefix of the session's path, the way the path of `base_url` is for REST (`http` and `https` mean `ws` and `wss`). The session's own
@@ -62,13 +67,17 @@ module TradersPost
 
       if token_provider.nil?
         token = ENV.fetch('TRADERSPOST_TOKEN', nil) if token.nil?
-        raise ConfigurationError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.strip.empty?
+        raise ConfigurationError, 'a token is required: pass one to TradersPost::Client.new or set TRADERSPOST_TOKEN' if token.nil? || token.to_s.b.strip.empty?
         # A token read from a file ends in a line break. One inside it is refused: the HTTP library's error would print the token.
-        token = token.to_s.strip
-        raise ConfigurationError, 'the API token holds a line break or another control character, so it cannot be sent' unless TokenSource.sendable?(token)
+        token = token.to_s.b.strip
+        unless TokenSource.sendable?(token)
+          raise ConfigurationError, 'the API token holds a line break, a control character or a character outside ASCII, so it cannot be sent'
+        end
+
+        token.force_encoding(Encoding::UTF_8)
       end
       ca_file = CaFile.check(ca_file)
-      raise ConfigurationError, 'timeout must be a positive number of seconds' unless timeout.is_a?(Numeric) && timeout.positive?
+      raise ConfigurationError, 'timeout must be a finite, positive number of seconds' unless RequestOptions.timeout?(timeout)
       raise ConfigurationError, 'http_client must respond to #call' unless http_client.nil? || http_client.respond_to?(:call)
 
       base_url = [base_url, DEFAULT_BASE_URL].find { |url| !url.nil? && !url.to_s.empty? }
@@ -78,24 +87,27 @@ module TradersPost
         nil
       end
       raise ConfigurationError, 'base_url must be an http or https address' unless uri.is_a?(URI::HTTP) && uri.host
+      # they would not be sent: the token is what authenticates
+      raise ConfigurationError, 'base_url must have no user or password' if uri.userinfo
+      # paths are appended to it, so either would be silently left out
+      raise ConfigurationError, 'base_url must have no query or fragment' if uri.query || uri.fragment
 
       configuration = Configuration.new
       configuration.scheme = uri.scheme
       configuration.host = uri.port == uri.default_port ? uri.host : "#{uri.host}:#{uri.port}"
       configuration.base_path = uri.path
       configuration.access_token = token unless token.nil?
-      configuration.timeout = timeout
+      configuration.timeout = [timeout, RequestOptions::MAX_TIMEOUT].min
       configuration.ssl_ca_cert = ca_file unless ca_file.nil?
 
-      agent = "traderspost-ruby/#{VERSION}"
-      agent = "#{agent} #{user_agent}" unless user_agent.nil? || user_agent.to_s.empty?
+      agent = HeaderValue.user_agent(user_agent)
       @base_url = base_url
       @ca_file = ca_file
-      @proxy = proxy
+      @proxy = ProxyAddress.check(proxy)
       @gateway_url = Stream.gateway_base(gateway_url)
 
       register_resources(
-        Transport.new(configuration, http_client: http_client, user_agent: agent, proxy: proxy,
+        Transport.new(configuration, http_client: http_client, user_agent: agent, proxy: @proxy,
                                      token_source: token_provider && TokenSource.new(token_provider))
       )
     end

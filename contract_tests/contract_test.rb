@@ -10,6 +10,8 @@ require 'minitest/autorun'
 require 'net/http'
 require 'openssl'
 require 'socket'
+require 'zlib'
+require 'stringio'
 require 'tempfile'
 require 'timeout'
 require 'uri'
@@ -22,6 +24,10 @@ class ContractTest < Minitest::Test
 
   def setup
     mock('/__reset') unless BASE_URL.empty?
+  end
+
+  def teardown
+    Typhoeus::Expectation.clear
   end
 
   def test_account_get_sends_the_bearer_token_and_parses_the_account
@@ -166,15 +172,18 @@ class ContractTest < Minitest::Test
     refute assert_raises(TradersPost::DecodeError) { client.strategies.preview_enable(ID) }.outcome_unknown?
   end
 
+  WriteCancelled = Class.new(StandardError)
+
   def test_a_write_cancelled_by_an_error_raised_into_it_has_an_unknown_outcome_and_its_key
-    cancel = Class.new(StandardError)
+    cancel = WriteCancelled
     client = TradersPost::Client.new(TOKEN, http_client: ->(_) { raise cancel, 'stop' })
     error = assert_raises(TradersPost::ConnectionError) { client.strategies.enable(ID, idempotency_key: 'signal-1') }
 
     assert_equal true, error.outcome_unknown?
     assert_equal false, error.retryable?
     assert_equal 'signal-1', error.idempotency_key
-    assert_instance_of cancel, error.cause
+    assert_includes error.message, 'WriteCancelled'
+    assert_nil error.cause
     assert_raises(cancel) { client.account.get }
   end
 
@@ -210,17 +219,147 @@ class ContractTest < Minitest::Test
     assert_equal 'signal-1', error.idempotency_key
   end
 
+  # What was raised into a write can repeat the address or the body of the request: its class is named, its message is not kept.
+  def test_no_write_cut_off_by_a_raised_error_keeps_it_as_the_cause
+    client = TradersPost::Client.new(TOKEN, http_client: ->(_) { raise IOError, 'POST https://webhooks.example/hunter2 broke' })
+    [-> { client.strategies.enable(ID) }, -> { client.strategies.update(ID, TradersPost::UpdateStrategyInput.new(name: 'n')) },
+     -> { client.strategies.rotate_webhook(ID) }, -> { client.streaming.open }].each do |call|
+      error = assert_raises(TradersPost::ConnectionError, &call)
+
+      assert_nil error.cause
+      assert_includes error.message, 'IOError'
+      refute_includes error.full_message(highlight: false), 'hunter2'
+    end
+  end
+
+  # An `http_client:` that raises instead of answering says nothing about what became of a write, whatever it raises: even a refusal of
+  # this gem that would mean "not sent" if the gem had raised it, or an error that carries a status and a key of another call.
+  def test_an_error_of_this_gem_raised_by_the_http_client_leaves_a_write_unknown_and_not_retryable
+    [TradersPost::Error, TradersPost::ConnectionError, TradersPost::TimeoutError, TradersPost::AuthenticationError,
+     TradersPost::ConfigurationError, TradersPost::TokenProviderError, TradersPost::InvalidArgumentError].each do |kind|
+      http = lambda do |_|
+        raised = kind.new('raised by the client of the caller', status: (401 if kind == TradersPost::AuthenticationError))
+        raised.retryable = true
+        raised.idempotency_key = 'of-another-call'
+        raise raised
+      end
+      client = TradersPost::Client.new(TOKEN, http_client: http)
+      [-> { client.strategies.enable(ID, idempotency_key: 'signal-1') }, -> { client.strategies.update(ID, TradersPost::UpdateStrategyInput.new(name: 'n'), idempotency_key: 'signal-1') }].each do |call|
+        error = assert_raises(kind, &call)
+
+        assert_equal [true, false, 'signal-1'], [error.outcome_unknown?, error.retryable?, error.idempotency_key], kind.name
+      end
+      [-> { client.account.get }, -> { client.strategies.preview_enable(ID) }].each do |call|
+        refute_predicate assert_raises(kind, &call), :outcome_unknown?, kind.name
+      end
+    end
+  end
+
+  def test_a_callback_error_of_a_write_with_a_secret_names_the_class_and_keeps_no_cause
+    raising = { on_response: ->(_) { raise IOError, 'read https://webhooks.example/hunter2' } }
+    body = JSON.generate(dry_run: false, result: { url: 'https://webhooks.example/hunter2' }, preview: nil)
+    [200, 502].each do |status|
+      client = answering(status, 'application/json', status == 200 ? body : '{"detail":"Upstream."}')
+      [-> { client.strategies.rotate_webhook(ID, request_options: raising) }, -> { client.streaming.open(request_options: raising) }].each do |call|
+        error = assert_raises(TradersPost::CallbackError, &call)
+
+        assert_nil error.cause, status.to_s
+        assert_includes error.message, 'IOError'
+        refute_includes error.full_message(highlight: false), 'hunter2'
+      end
+    end
+    plain = assert_raises(TradersPost::CallbackError) { answering(200, 'application/json', '{}').strategies.enable(ID, request_options: raising) }
+    assert_instance_of IOError, plain.cause
+  end
+
+  # A caller's `http_client:` may try more than once (Net::HTTP re-sends a DELETE by itself): the answer of its last attempt that
+  # never connected says nothing about an earlier one that reached the API.
+  def test_an_http_client_that_answers_a_failed_connection_leaves_a_write_unknown
+    never_connected = lambda do |_|
+      Typhoeus::Response.new(mock: true, code: 0, return_code: :couldnt_connect, pretransfer_time: 0, request_size: 0, size_upload: 0)
+    end
+    client = TradersPost::Client.new(TOKEN, http_client: never_connected)
+
+    [-> { client.orders.cancel_all(ID) }, -> { client.strategies.enable(ID) }].each do |write|
+      error = assert_raises(TradersPost::ConnectionError, &write)
+      assert error.outcome_unknown?
+      refute error.retryable?
+      refute_includes error.message, 'could not be reached'
+    end
+    assert assert_raises(TradersPost::ConnectionError) { client.account.get }.retryable?
+  end
+
   def test_a_timeout_around_a_write_still_times_out
     client = TradersPost::Client.new(TOKEN, http_client: ->(_) { Thread.stop })
     error = assert_raises(Timeout::Error) { Timeout.timeout(0.05) { client.strategies.enable(ID, idempotency_key: 'signal-1') } }
 
-    # Ruby raises a new Timeout::Error around what was raised into the call; from 3.3 that one is its cause.
-    assert_equal 'signal-1', error.cause.idempotency_key if error.cause
+    # Ruby raises a new Timeout::Error around what was raised into the call, which says nothing of the write (the documented limit);
+    # from Ruby 3.3 the one raised into the call is its cause.
+    refute_respond_to error, :idempotency_key
+    refute_respond_to error, :outcome_unknown?
+    return if RUBY_VERSION < '3.3'
+
+    assert_equal 'signal-1', error.cause.idempotency_key
+    assert error.cause.outcome_unknown?
   end
 
   def answering(status, type, body)
     http = ->(_) { Typhoeus::Response.new(mock: true, code: status, body: body, headers: { 'Content-Type' => type }) }
     TradersPost::Client.new(TOKEN, http_client: http)
+  end
+
+  def test_a_streaming_session_answer_over_a_mebibyte_is_not_read_whole
+    body = JSON.generate(subprotocol: 'a' * (1 << 20))
+
+    error = assert_raises(TradersPost::ConnectionError) { answering(201, 'application/json', body).streaming.open }
+
+    assert_includes error.message, 'larger than 1048576 bytes'
+    assert_predicate error, :outcome_unknown?
+  end
+
+  def test_a_streaming_session_is_read_over_the_wire
+    session = client(TOKEN).streaming.open
+
+    refute_nil session.endpoints.market.ticket
+  end
+
+  def test_a_streaming_session_answer_over_a_mebibyte_is_cut_off_on_the_wire
+    server = TCPServer.new('127.0.0.1', 0)
+    written = Queue.new
+    thread = Thread.new do
+      socket = server.accept
+      read_request(socket)
+      total = 0
+      begin
+        socket.write("HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+        2048.times do
+          socket.write("10000\r\n#{'a' * 65_536}\r\n")
+          total += 65_536
+        end
+      rescue IOError, SystemCallError
+        nil
+      ensure
+        written << total
+        socket.close
+      end
+    end
+
+    error = assert_raises(TradersPost::ConnectionError) { TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}").streaming.open }
+
+    assert_includes error.message, 'larger than 1048576 bytes'
+    assert_predicate error, :outcome_unknown?
+    assert_operator written.pop, :<, 64 << 20
+  ensure
+    thread&.join(5)
+    server&.close
+  end
+
+  def test_the_logger_floor_of_the_gemspec_is_a_version_that_loads
+    gemspec = Gem::Specification.load(File.expand_path('../traderspost.gemspec', __dir__))
+    logger = gemspec.runtime_dependencies.find { |dependency| dependency.name == 'logger' }
+
+    refute logger.requirement.satisfied_by?(Gem::Version.new('1.4.0')), 'logger 1.4.0 cannot be required'
+    assert logger.requirement.satisfied_by?(Gem::Version.new('1.4.1'))
   end
 
   def test_an_unknown_keyword_names_the_valid_ones
@@ -261,7 +400,8 @@ class ContractTest < Minitest::Test
   end
 
   def test_the_generated_plumbing_is_not_public
-    hidden = %i[ApiClient Configuration Transport StrategiesApi StrategiesEnableOutcome StrategiesEnableWritten StrategiesEnablePreviewed]
+    hidden = %i[ApiClient Configuration Transport StrategiesApi StrategiesEnableOutcome StrategiesEnableWritten StrategiesEnablePreviewed
+                ProxyAddress HeaderValue RedactedJson KeywordHints]
 
     assert_empty TradersPost.constants & hidden
     assert_raises(NameError) { TradersPost::ApiClient }
@@ -344,6 +484,18 @@ class ContractTest < Minitest::Test
     assert_raises(TradersPost::ServerError) { TradersPost::Client.new(TOKEN, http_client: http_client).strategies.enable(ID) }
   end
 
+  def test_a_redirect_is_not_followed
+    followed = nil
+    http_client = lambda do |request|
+      followed = request.options[:followlocation]
+      Typhoeus::Response.new(mock: true, code: 307, headers: { 'Location' => 'https://elsewhere.example/' }, body: '')
+    end
+
+    assert_raises(TradersPost::Error) { TradersPost::Client.new(TOKEN, http_client: http_client).account.get }
+
+    refute followed
+  end
+
   def test_an_unknown_outcome_is_not_retried
     body = JSON.generate(status: 503, code: 'outcome_unknown', outcome_unknown: true)
     http_client = ->(_request) { Typhoeus::Response.new(mock: true, code: 503, headers: { 'Retry-After' => '0' }, body: body) }
@@ -374,6 +526,72 @@ class ContractTest < Minitest::Test
 
     assert_kind_of TradersPost::Error, error
     assert_equal 200, error.status
+  end
+
+  def test_a_2xx_read_without_an_object_is_a_decode_error_and_never_nil
+    ['', 'null', '[]', ' '].each do |body|
+      client = answering(200, 'application/json', body)
+
+      [-> { client.account.get }, -> { client.strategies.list }, -> { client.strategies.preview_enable(ID) }].each do |call|
+        error = assert_raises(TradersPost::DecodeError, body.inspect, &call)
+
+        assert_equal 200, error.status, body.inspect
+        refute_predicate error, :outcome_unknown?, body.inspect
+      end
+    end
+  end
+
+  def test_an_empty_idempotency_key_is_replaced_with_a_new_one
+    sent = []
+    http = lambda do |request|
+      sent << request.options[:headers].find { |name, _| name.to_s.casecmp?('idempotency-key') }&.last
+      Typhoeus::Response.new(mock: true, code: 500, body: '{}')
+    end
+    strategies = TradersPost::Client.new(TOKEN, http_client: http).strategies
+
+    errors = [{ idempotency_key: '' }, { idempotency_key: '  ' }, { request_options: { idempotency_key: '' } }].map do |options|
+      assert_raises(TradersPost::ServerError) { strategies.enable(ID, **options) }
+    end
+
+    assert(sent.all? { |key| key.to_s.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/) }, sent.inspect)
+    assert_equal sent, errors.map(&:idempotency_key)
+    assert_raises(TradersPost::ServerError) { TradersPost::Client.new(TOKEN, http_client: http).account.get(request_options: { idempotency_key: '' }) }
+    assert_nil sent.last, 'a read carries no Idempotency-Key'
+  end
+
+  def test_a_timeout_must_be_finite_and_a_huge_one_is_capped
+    sent = []
+    http = lambda do |request|
+      sent << request.options[:timeout]
+      Typhoeus::Response.new(mock: true, code: 500, body: '{}')
+    end
+
+    [Float::INFINITY, Float::NAN].each do |timeout|
+      assert_raises(TradersPost::ConfigurationError) { TradersPost::Client.new(TOKEN, timeout: timeout) }
+      assert_raises(TradersPost::InvalidArgumentError) { TradersPost::Client.new(TOKEN, http_client: http).account.get(request_options: { timeout: timeout }) }
+    end
+    assert_empty sent
+
+    [[{ timeout: 1e30 }, {}], [{}, { request_options: { timeout: 10**30 } }]].each do |client_options, call_options|
+      assert_raises(TradersPost::ServerError) { TradersPost::Client.new(TOKEN, http_client: http, **client_options).account.get(**call_options) }
+    end
+    assert_equal [86_400, 86_400], sent
+
+    # The real library takes the capped value too.
+    error = assert_raises(TradersPost::ConnectionError) { TradersPost::Client.new(TOKEN, base_url: 'http://127.0.0.1:1', timeout: 1e30).account.get }
+    assert_predicate error, :retryable?
+  end
+
+  def test_a_member_this_version_does_not_know_in_the_errors_of_a_problem_keeps_every_entry
+    body = JSON.generate(status: 422, code: 'validation_failed', title: 'Unprocessable Content', errors: [
+                           { field: 'name', message: 'Too long.', limit: 10 },
+                           { code: 'bad_action', title: 'Bad action', description: 'Unknown.', line: 3 }
+                         ])
+    error = assert_raises(TradersPost::ValidationError) { answering(422, 'application/problem+json', body).account.get }
+
+    assert_equal([TradersPost::FieldError, TradersPost::SignalError], error.errors.map(&:class))
+    assert_equal 'name', error.errors.first.field
+    assert_equal 'bad_action', error.errors.last.code
   end
 
   def test_a_value_the_api_methods_refuse_is_an_invalid_argument_with_a_readable_message
@@ -416,6 +634,76 @@ class ContractTest < Minitest::Test
     assert_equal 200, response.status
     assert_equal 'req-9', response.request_id
     assert_predicate response, :idempotent_replayed?
+  end
+
+  def test_with_response_wraps_the_bulk_writes_and_their_previews_and_leaves_list_all_an_enumerator
+    client = lambda do |dry_run|
+      result = { closed: [], canceled: [], failed: [] }
+      body = JSON.generate(dry_run: dry_run, result: dry_run ? nil : result, preview: dry_run ? result : nil)
+      TradersPost::Client.new(TOKEN, http_client: stubbed(body: body)).with_response
+    end
+
+    { close_all: false, preview_close_all: true }.each { |name, dry| assert_instance_of TradersPost::Response, client.call(dry).positions.public_send(name, ID), name.to_s }
+    { cancel_all: false, preview_cancel_all: true }.each { |name, dry| assert_instance_of TradersPost::Response, client.call(dry).orders.public_send(name, ID), name.to_s }
+    assert_kind_of Enumerator, client.call(false).strategies.list_all
+  end
+
+  # The API reads a `+` in a path as a plus, not as a space, so an option symbol goes as `%20`.
+  def test_a_space_in_any_path_parameter_is_sent_as_percent_20_and_a_plus_as_percent_2b
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(status: 422, body: '{}', sent: sent))
+    symbol = 'AAPL 260116C200'
+
+    [-> { client.positions.get(ID, symbol) }, -> { client.positions.close(ID, symbol) }, -> { client.positions.preview_close(ID, symbol) },
+     -> { client.positions.get('a b', 'C+D') }, -> { client.orders.get('a b', 'c d') }].each do |call|
+      assert_raises(TradersPost::ValidationError, &call)
+    end
+
+    paths = sent.map { |request| URI(request.base_url).path }
+    paths.first(3).each { |path| assert_equal "/v1/connection-accounts/#{ID}/positions/AAPL%20260116C200", path }
+    assert_equal '/v1/connection-accounts/a%20b/positions/C%2BD', paths[3]
+    assert_equal '/v1/connection-accounts/a%20b/orders/c%20d', paths[4]
+  end
+
+  # ActiveSupport serializes any object through `as_json`: its own walks a Hash of the instance variables, however deep. The script
+  # stands in for it in a process of its own.
+  def test_no_client_resource_or_provider_shows_the_token_under_an_as_json_that_reads_instance_variables
+    script = <<~RUBY
+      require 'json'
+      class Object
+        def as_json(*) = instance_variables.to_h { |name| [name, instance_variable_get(name).as_json] }
+      end
+      class String
+        def as_json(*) = self
+      end
+      class Hash
+        def as_json(*) = transform_values(&:as_json)
+      end
+      class Array
+        def as_json(*) = map(&:as_json)
+      end
+      require 'traderspost'
+      client = TradersPost::Client.new('#{TOKEN}')
+      provided = TradersPost::Client.new(token_provider: -> { '#{TOKEN}' })
+      objects = [client, provided, client.with_response, client.orders, client.streaming, client.with_response.orders]
+      print JSON.generate(objects.map(&:as_json))
+    RUBY
+    output = IO.popen([RbConfig.ruby, *$LOAD_PATH.flat_map { |path| ['-I', path] }, '-e', script], err: %i[child out], &:read)
+
+    assert output.start_with?('['), output
+    refute_includes output, TOKEN
+  end
+
+  # Ruby 3.1 has no `Exception#detailed_message`; a reporter that asks `respond_to?` must still get an answer.
+  def test_detailed_message_answers_on_a_ruby_without_exception_detailed_message
+    script = <<~RUBY
+      Exception.send(:remove_method, :detailed_message) if Exception.method_defined?(:detailed_message)
+      require 'traderspost'
+      print TradersPost::ServerError.new('boom', status: 500).detailed_message, '|', TradersPost::OAuthError.new(code: 'invalid_grant').detailed_message
+    RUBY
+    output = IO.popen([RbConfig.ruby, *$LOAD_PATH.flat_map { |path| ['-I', path] }, '-e', script], err: %i[child out], &:read)
+
+    assert_equal "boom\n(HTTP 500)|oauth invalid_grant", output
   end
 
   def test_tls_and_proxy_options_reach_the_request_and_the_checks_are_always_on
@@ -534,6 +822,623 @@ class ContractTest < Minitest::Test
     refute_includes error.full_message, 'tp_secret'
   end
 
+  def test_a_token_that_is_not_printable_ascii_is_refused_at_construction_and_from_a_provider
+    sent = []
+    ["tp_secret\u00e9", "tp_secret\tx", "tp_secret\xff".dup.force_encoding(Encoding::UTF_8), "tp_secret\nx"].each do |token|
+      error = assert_raises(TradersPost::ConfigurationError, token.inspect) { TradersPost::Client.new(token) }
+      refute_includes error.full_message, 'tp_secret'
+      with_environment('TRADERSPOST_TOKEN' => token) { assert_raises(TradersPost::ConfigurationError, token.inspect) { TradersPost::Client.new } }
+
+      client = TradersPost::Client.new(token_provider: -> { token }, http_client: stubbed(sent: sent))
+      error = assert_raises(TradersPost::TokenProviderError, token.inspect) { client.orders.cancel(ID, ID) }
+      refute_predicate error, :outcome_unknown?
+      refute_includes error.full_message, 'tp_secret'
+    end
+    assert_empty sent
+  end
+
+  def test_a_user_agent_that_is_not_printable_ascii_is_refused_at_construction_by_the_client_and_the_oauth_helpers
+    ["app/1\r\nX-Injected: 1", "app/1\n", "app/\u00e9", "app/\xff".dup.force_encoding(Encoding::UTF_8)].each do |agent|
+      assert_raises(TradersPost::ConfigurationError, agent.inspect) { TradersPost::Client.new(TOKEN, user_agent: agent) }
+      assert_raises(TradersPost::ConfigurationError, agent.inspect) { TradersPost::OAuth.new(user_agent: agent) }
+    end
+  end
+
+  def test_a_plus_in_a_query_value_is_sent_as_percent_2b
+    sent = []
+    Typhoeus::Expectation.clear
+    Typhoeus.stub(/./) do |request|
+      sent << request.url
+      Typhoeus::Response.new(mock: true, code: 200, headers: { 'Content-Type' => 'application/json' }, body: '{"data":[],"pagination":{"has_more":false}}')
+    end
+    TradersPost::Client.new(TOKEN).signals.list(symbol: 'A+B C', start: '2026-01-01T00:00:00+02:00', cursor: 'a+b')
+
+    assert_includes sent.fetch(0), 'symbol=A%2BB%20C&start=2026-01-01T00%3A00%3A00%2B02%3A00&cursor=a%2Bb'
+  ensure
+    Typhoeus::Expectation.clear
+  end
+
+  # A server that accepts and never speaks: the TLS handshake never ends, so no byte of the request leaves.
+  def test_a_write_whose_connection_never_opens_is_not_of_unknown_outcome
+    server = TCPServer.new('127.0.0.1', 0)
+    client = TradersPost::Client.new(TOKEN, base_url: "https://127.0.0.1:#{server.addr[1]}", timeout: 0.3)
+
+    [-> { client.orders.cancel(ID, ID) }, -> { client.strategies.enable(ID, request_options: { timeout: 0.25 }) }].each do |call|
+      error = assert_raises(TradersPost::TimeoutError, &call)
+      refute_predicate error, :outcome_unknown?
+      assert_predicate error, :retryable?
+    end
+  ensure
+    server&.close
+  end
+
+  # What libcurl reports, as measured. The libcurl of macOS (8.7.1) says `request_size` 0 for every request, sent or not: only
+  # `pretransfer_time` 0 says that no request began.
+  SENT_AS_MACOS_REPORTS_IT = { request_size: 0, size_upload: 7.0, pretransfer_time: 0.000227, connect_time: 0.000207 }.freeze
+  NOT_SENT = { request_size: 0, size_upload: 0.0, pretransfer_time: 0.0 }.freeze
+  UNSENT_CODES = %i[operation_timedout couldnt_resolve_host couldnt_resolve_proxy couldnt_connect ssl_connect_error peer_failed_verification].freeze
+
+  # The default transport, with libcurl's report of the request made up.
+  def reporting(**options)
+    on_the_wire(Typhoeus::Response.new(mock: true, code: 0, **options))
+  end
+
+  def on_the_wire(response)
+    Typhoeus::Expectation.clear
+    Typhoeus.stub(/./).and_return(response)
+    TradersPost::Client.new(TOKEN)
+  end
+
+  def order_writes(client)
+    order = TradersPost::CreateOrderInput.new(symbol: 'AAPL', side: 'buy', order_type: 'market', quantity: '1')
+    [-> { client.orders.create(ID, order) }, -> { client.orders.cancel_all(ID) }, -> { client.strategies.enable(ID) }]
+  end
+
+  def test_a_write_that_libcurl_does_not_prove_unsent_is_of_unknown_outcome
+    {
+      'timed out after it was sent' => { return_code: :operation_timedout, **SENT_AS_MACOS_REPORTS_IT },
+      'a stalled body' => { return_code: :operation_timedout, **SENT_AS_MACOS_REPORTS_IT, response_code: 201, response_body: '{' },
+      'a reused connection that died, then a refused one' => { return_code: :couldnt_connect, request_size: 0, size_upload: 0.0, pretransfer_time: 0.000052 },
+      'a reused connection that died, then a handshake that stalled' => { return_code: :operation_timedout, request_size: 0, size_upload: 0.0, pretransfer_time: 0.000019 },
+      'no pretransfer_time' => { return_code: :operation_timedout, request_size: 0 },
+      'no numbers at all' => { return_code: :couldnt_connect },
+      'request bytes counted though nothing began' => { return_code: :operation_timedout, **NOT_SENT, request_size: 191 },
+      'uploaded bytes counted though nothing began' => { return_code: :couldnt_connect, **NOT_SENT, size_upload: 7.0 },
+      'a status though nothing began' => { return_code: :operation_timedout, **NOT_SENT, response_code: 201 },
+      'a reset' => { return_code: :recv_error, **NOT_SENT }
+    }.each do |label, report|
+      order_writes(reporting(**report)).each do |call|
+        error = assert_raises(TradersPost::ConnectionError, TradersPost::TimeoutError, label, &call)
+
+        assert_equal [true, false], [error.outcome_unknown?, error.retryable?], label
+      end
+    end
+  end
+
+  def test_a_write_that_libcurl_proves_unsent_is_retryable
+    UNSENT_CODES.each do |code|
+      order_writes(reporting(return_code: code, **NOT_SENT)).each do |call|
+        error = assert_raises(TradersPost::ConnectionError, TradersPost::TimeoutError, code.to_s, &call)
+
+        assert_equal [false, true], [error.outcome_unknown?, error.retryable?], code.to_s
+      end
+    end
+  end
+
+  # The rule against the libcurl of this machine: the server reads an order and never answers, or stalls its body.
+  def test_an_order_a_server_read_and_did_not_answer_is_of_unknown_outcome
+    ['', "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"].each do |answer|
+      server = TCPServer.new('127.0.0.1', 0)
+      api = Thread.new do
+        socket = server.accept
+        socket.readpartial(65_536)
+        socket.write(answer)
+        sleep
+      end
+      client = TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 0.3)
+      error = assert_raises(TradersPost::TimeoutError, answer) { client.orders.cancel_all(ID) }
+
+      assert_equal [true, false], [error.outcome_unknown?, error.retryable?], answer
+    ensure
+      api&.kill
+      server&.close
+    end
+  end
+
+  # libcurl sends a request again over a new connection when the reused one dies, so a refused second try was still sent once.
+  def test_a_write_sent_on_a_reused_connection_that_died_is_of_unknown_outcome
+    { 'DELETE' => ->(client) { client.positions.close(ID, 'AAPL') },
+      'POST' => ->(client) { client.strategies.enable(ID) } }.each do |verb, write|
+      server = TCPServer.new('127.0.0.1', 0)
+      port = server.addr[1]
+      written = nil
+      api = Thread.new do
+        socket = server.accept
+        socket.readpartial(65_536)
+        socket.write("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}")
+        written = socket.readpartial(65_536)
+        server.close
+        socket.close
+      end
+      client = TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{port}", timeout: 5)
+      assert_raises(TradersPost::NotFoundError) { client.orders.get(ID, ID) }
+
+      error = assert_raises(TradersPost::ConnectionError) { write.call(client) }
+      api.join
+      assert_equal :couldnt_connect, error.return_code
+      assert written.start_with?("#{verb} ")
+      assert_predicate error, :outcome_unknown?
+      refute_predicate error, :retryable?
+    end
+  end
+
+  # With the API still listening, libcurl's second try does reach it: the same Idempotency-Key is what stops it being applied twice.
+  def test_a_write_libcurl_sends_again_carries_the_same_key_and_is_of_unknown_outcome_without_an_answer
+    server = TCPServer.new('127.0.0.1', 0)
+    sent = []
+    api = Thread.new do
+      socket = server.accept
+      socket.readpartial(65_536)
+      socket.write("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}")
+      sent << socket.readpartial(65_536)
+      socket.close
+      socket = server.accept
+      sent << socket.readpartial(65_536)
+      socket.close
+    end
+    client = TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 5)
+    assert_raises(TradersPost::NotFoundError) { client.orders.get(ID, ID) }
+
+    error = assert_raises(TradersPost::ConnectionError) { client.positions.close(ID, 'AAPL') }
+    api.join
+    assert_equal [error.idempotency_key] * 2, sent.map { |request| request[/^Idempotency-Key: (\S+)/i, 1] }
+    assert_predicate error, :outcome_unknown?
+    refute_predicate error, :retryable?
+  ensure
+    server&.close
+  end
+
+  def test_an_on_response_callback_that_raises_after_a_write_keeps_the_key_and_says_what_is_unknown
+    boom = ->(_info) { raise TradersPost::InvalidArgumentError, 'secret-in-callback' }
+    { [200, 'strategies.enable'] => true, [200, 'positions.close'] => true, [422, 'strategies.enable'] => false,
+      [500, 'positions.close'] => true }.each do |(status, call), unknown|
+      client = TradersPost::Client.new(TOKEN, http_client: stubbed(status: status, body: '{}'))
+      resource, verb = call.split('.')
+      args = { 'strategies' => [ID], 'positions' => [ID, 'AAPL'] }.fetch(resource)
+      error = assert_raises(TradersPost::CallbackError, "#{status} #{call}") do
+        client.public_send(resource).public_send(verb, *args, request_options: { on_response: boom })
+      end
+
+      assert_equal unknown, error.outcome_unknown?, "#{status} #{call}"
+      refute_predicate error, :retryable?
+      assert_equal status, error.status
+      refute_nil error.idempotency_key
+      assert_instance_of TradersPost::InvalidArgumentError, error.cause
+      refute_includes error.message, 'secret-in-callback'
+    end
+  end
+
+  def test_a_callback_error_on_a_refused_write_keeps_the_problem_of_the_api
+    body = JSON.generate(code: 'validation_failed', detail: 'Refused.', request_id: 'req_123', errors: [{ field: 'name', message: 'taken' }])
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(status: 422, body: body))
+    error = assert_raises(TradersPost::CallbackError) { client.strategies.enable(ID, request_options: { on_response: ->(_) { raise IOError } }) }
+
+    assert_equal %w[validation_failed req_123], [error.code, error.request_id]
+    assert_equal 'Refused.', error.problem.detail
+    assert_equal body, error.body
+  end
+
+  # A read and a preview change nothing, so what the callback raised is all there is to say.
+  def test_what_an_on_response_callback_raises_after_a_read_or_a_preview_passes_through_unchanged
+    # the last reads like a refusal of the generated code, which the gem translates
+    [IOError.new('boom'), TradersPost::InvalidArgumentError.new('mine'), ArgumentError.new('invalid value for Integer(): "x"')].each do |raised|
+      [200, 422].each do |status|
+        client = TradersPost::Client.new(TOKEN, http_client: stubbed(status: status, body: '{}'))
+        [-> { client.account.get(request_options: { on_response: ->(_) { raise raised } }) },
+         -> { client.positions.preview_close(ID, 'AAPL', request_options: { on_response: ->(_) { raise raised } }) }].each do |call|
+          assert_same raised, assert_raises(raised.class, &call)
+        end
+      end
+    end
+  end
+
+  def test_a_gzipped_answer_is_read_whatever_else_its_content_encoding_names
+    zipped = lambda do |text|
+      out = StringIO.new.binmode
+      writer = Zlib::GzipWriter.new(out)
+      writer.write(text)
+      writer.close
+      out.string
+    end
+    ['gzip', 'identity, gzip'].each do |encoding|
+      body = zipped.call(JSON.generate(outcome_unknown: true, detail: 'Gzipped detail.'))
+      server = TCPServer.new('127.0.0.1', 0)
+      head = nil
+      api = Thread.new do
+        socket = server.accept
+        head = socket.readpartial(65_536)
+        socket.write("HTTP/1.1 422 Unprocessable\r\nContent-Type: application/problem+json\r\nContent-Encoding: #{encoding}\r\n" \
+                     "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n")
+        socket.write(body)
+        socket.close
+      end
+      client = TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 5)
+      error = assert_raises(TradersPost::ValidationError, encoding) { client.strategies.enable(ID) }
+      api.join
+      server.close
+
+      assert_match(/^Accept-Encoding: gzip\r$/i, head)
+      assert_equal 'Gzipped detail.', error.message, encoding
+      assert_predicate error, :outcome_unknown?
+    end
+  end
+
+  # libcurl reports an unpackable body as its own failure, after the status line arrived: the status is what the API said.
+  def test_an_error_answer_whose_body_cannot_be_unpacked_keeps_its_status
+    zipped = StringIO.new.binmode.tap { |out| Zlib::GzipWriter.new(out).tap { |writer| writer.write('{"detail":"why it was not done"}' * 40) }.close }.string
+    bodies = { 'empty' => '', 'plain text' => 'upstream error', 'cut gzip' => zipped.byteslice(0, zipped.bytesize / 2) }
+    answer = nil
+    server = TCPServer.new('127.0.0.1', 0)
+    api = Thread.new do
+      loop do
+        socket = server.accept
+        socket.readpartial(65_536)
+        socket.write(answer)
+        socket.close
+      end
+    end
+    client = TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 5)
+
+    %w[gzip deflate br made-up].product(bodies.keys).each do |encoding, name|
+      reply = lambda do |status, more = ''|
+        answer = "HTTP/1.1 #{status} X\r\n#{more}Content-Type: application/problem+json\r\nContent-Encoding: #{encoding}\r\n" \
+                 "Content-Length: #{bodies[name].bytesize}\r\nConnection: close\r\n\r\n#{bodies[name]}".b
+      end
+      [408, 409, 500, 502, 503, 504].each do |status|
+        reply.call(status)
+        error = assert_raises(TradersPost::Error, "#{encoding} #{name} #{status}") { client.orders.cancel(ID, 'o1', idempotency_key: 'k') }
+
+        assert_equal [status, true, false, 'k'], [error.status, error.outcome_unknown?, error.retryable?, error.idempotency_key], "#{encoding} #{name} #{status}"
+      end
+      # the unread body may have said that the outcome is unknown: no write is advised to repeat, a Retry-After or not
+      [500, 502, 503, 504].each do |status|
+        reply.call(status, "Retry-After: 1\r\n")
+        error = assert_raises(TradersPost::ServerError, "#{encoding} #{name} #{status}") { client.strategies.enable(ID, idempotency_key: 'k') }
+
+        assert_equal [status, true, false, 'k'], [error.status, error.outcome_unknown?, error.retryable?, error.idempotency_key], "enable #{encoding} #{name} #{status}"
+      end
+      reply.call(422)
+      refusal = assert_raises(TradersPost::ValidationError, "#{encoding} #{name}") { client.orders.cancel(ID, 'o1') }
+      assert_equal [422, false], [refusal.status, refusal.outcome_unknown?], "#{encoding} #{name}"
+      reply.call(401)
+      read = assert_raises(TradersPost::AuthenticationError, "#{encoding} #{name}") { client.account.get }
+      refute_predicate read, :retryable?, "#{encoding} #{name}"
+    end
+    # one that unpacks is read as it says
+    whole = StringIO.new.binmode.tap { |out| Zlib::GzipWriter.new(out).tap { |writer| writer.write('{"detail":"busy"}') }.close }.string
+    answer = "HTTP/1.1 503 X\r\nRetry-After: 1\r\nContent-Type: application/problem+json\r\nContent-Encoding: gzip\r\n" \
+             "Content-Length: #{whole.bytesize}\r\nConnection: close\r\n\r\n".b + whole
+    assert_predicate assert_raises(TradersPost::ServerError) { client.strategies.enable(ID) }, :retryable?
+  ensure
+    api&.kill
+    server&.close
+  end
+
+  # An error page is not the API's: its bytes may be no UTF-8 at all, and the order's answer is still the status.
+  def test_an_error_page_in_bytes_that_are_not_utf_8_is_an_unknown_outcome_with_its_key
+    pages = { 'latin-1' => "\xC9chec".b, 'utf-16' => "\uFEFF<html>".encode(Encoding::UTF_16LE).b }
+    zipped = ->(text) { StringIO.new.binmode.tap { |out| Zlib::GzipWriter.new(out).tap { |writer| writer.write(text) }.close }.string }
+    check = lambda do |client, name|
+      error = assert_raises(TradersPost::ServerError, name) { client.orders.cancel(ID, 'o1', idempotency_key: 'k') }
+
+      assert_equal [502, true, false, 'k'], [error.status, error.outcome_unknown?, error.retryable?, error.idempotency_key], name
+    end
+
+    pages.each do |name, page|
+      body = zipped.call(page)
+      server = TCPServer.new('127.0.0.1', 0)
+      api = Thread.new do
+        socket = server.accept
+        socket.readpartial(65_536)
+        socket.write("HTTP/1.1 502 Bad Gateway\r\nContent-Encoding: gzip\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n".b + body)
+        socket.close
+      end
+      check.call(TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 5), name)
+      api.join
+      server.close
+    end
+    # an `http_client:` that hands over what it did not unpack
+    %w[ASCII-8BIT UTF-8].each do |encoding|
+      packed = ->(_) { Typhoeus::Response.new(mock: true, code: 502, body: "\x8b\x00\xff\xfe".dup.force_encoding(encoding), headers: { 'Content-Encoding' => 'br' }) }
+      check.call(TradersPost::Client.new(TOKEN, http_client: packed), "br #{encoding}")
+    end
+  end
+
+  def test_a_header_name_that_is_empty_or_not_a_token_is_refused_before_anything_is_sent
+    ['', :'', 'X Trace', 'X-Trace:', "X\tTrace", 'X(1)', 'a/b', '"x"'].each do |name|
+      sent = []
+      client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+      error = assert_raises(TradersPost::InvalidArgumentError, name.inspect) { client.account.get(request_options: { headers: { name => 'v' } }) }
+
+      assert_match(/header name/, error.message, name.inspect)
+      assert_empty sent
+    end
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed)
+    client.account.get(request_options: { headers: { "X-Trace_Id.1!#$%&'*+^`|~" => 'v', 'x-b3' => '1' } })
+  end
+
+  def test_a_base_url_with_a_query_or_a_fragment_is_refused
+    ['https://api.example?x=1', 'https://api.example/v?', 'https://api.example#f', 'http://127.0.0.1:9/#'].each do |url|
+      error = assert_raises(TradersPost::ConfigurationError, url) { TradersPost::Client.new(TOKEN, base_url: url) }
+      assert_match(/query or fragment/, error.message)
+    end
+  end
+
+  def test_a_host_header_of_the_caller_is_refused
+    ['Host', 'host', :HOST].each do |name|
+      sent = []
+      client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+
+      assert_raises(TradersPost::InvalidArgumentError, name.inspect) { client.account.get(request_options: { headers: { name => 'evil.example' } }) }
+      assert_empty sent
+    end
+  end
+
+  # A write that was answered and then cut off was reached: the message must not say otherwise.
+  def test_the_error_of_a_cut_answer_says_that_no_whole_answer_arrived
+    ["HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{", ''].each do |sent_back|
+      server = TCPServer.new('127.0.0.1', 0)
+      api = Thread.new do
+        socket = server.accept
+        socket.readpartial(65_536)
+        socket.write(sent_back)
+        socket.close
+      end
+      client = TradersPost::Client.new(TOKEN, base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 5)
+      error = assert_raises(TradersPost::ConnectionError) { client.strategies.enable(ID) }
+      api.join
+      server.close
+
+      assert_match(/\ANo whole answer arrived from the API/, error.message)
+      assert_predicate error, :outcome_unknown?
+    end
+    down = reporting(return_code: :couldnt_connect, **NOT_SENT)
+    assert_match(/could not be reached/, assert_raises(TradersPost::ConnectionError) { down.account.get }.message)
+  end
+
+  def test_a_decode_error_keeps_the_headers_of_the_answer
+    answer = ->(_) { Typhoeus::Response.new(mock: true, code: 200, body: 'nope', headers: { 'Content-Type' => 'application/json', 'X-Request-Id' => 'req_9', 'Retry-After' => '3' }) }
+    error = assert_raises(TradersPost::DecodeError) { TradersPost::Client.new(TOKEN, http_client: answer).account.get }
+
+    assert_equal 'req_9', error.headers['X-Request-Id']
+    assert_equal ['req_9', 3.0], [error.request_id, error.retry_after]
+  end
+
+  def test_a_decode_error_keeps_the_body_and_nothing_it_prints_repeats_it
+    { 'text/html' => '<html>trader@example.com</html>', 'application/json' => '{"email":"trader@example.com",}',
+      'application/json; charset=utf-8' => '"trader@example.com"' }.each do |type, body|
+      error = assert_raises(TradersPost::DecodeError, body) { answering(200, type, body).account.get }
+
+      assert_equal body, error.body
+      refute_includes error.full_message(highlight: false), 'trader@example.com'
+    end
+  end
+
+  def test_a_write_answered_without_its_result_keeps_the_body_and_headers
+    body = JSON.generate(dry_run: true, result: nil, preview: nil)
+    http = ->(_) { Typhoeus::Response.new(mock: true, code: 200, body: body, headers: { 'Content-Type' => 'application/json', 'X-Request-Id' => 'req_9', 'Retry-After' => '3' }) }
+    error = assert_raises(TradersPost::DecodeError) { TradersPost::Client.new(TOKEN, http_client: http).strategies.enable(ID) }
+
+    assert_equal body, error.body
+    assert_equal ['req_9', 'req_9', 3.0], [error.headers['X-Request-Id'], error.request_id, error.retry_after]
+  end
+
+  def test_a_failed_write_whose_body_has_an_unexpected_status_member_keeps_its_outcome_and_key
+    ['{"status":false,"message":"upstream error"}', '{"status":{"code":502}}', '{"broker_status":[1]}'].each do |body|
+      [->(client) { client.positions.close(ID, 'AAPL') }, ->(client) { client.strategies.enable(ID) }].each do |call|
+        error = assert_raises(TradersPost::ServerError, body) { call.(answering(502, 'application/json', body)) }
+
+        assert_predicate error, :outcome_unknown?
+        refute_nil error.idempotency_key
+        assert_nil error.problem
+      end
+    end
+  end
+
+  def test_a_403_whose_body_is_not_an_object_names_no_scopes
+    ['[1]', '5', '"forbidden"', 'null'].each do |body|
+      error = assert_raises(TradersPost::PermissionError, body) { answering(403, 'application/json', body).account.get }
+
+      assert_equal [], error.required_scopes, body
+    end
+  end
+
+  # The server answers a repeated rotate-webhook with its success and without the new address: a blank one must never be handed on.
+  def rotated(result, replayed:)
+    headers = { 'Content-Type' => 'application/json', 'X-Request-Id' => 'req_9' }
+    headers['Idempotent-Replayed'] = 'true' if replayed
+    calls = []
+    body = JSON.generate(dry_run: false, result: result, preview: nil)
+    [TradersPost::Client.new(TOKEN, http_client: ->(request) { calls << request && Typhoeus::Response.new(mock: true, code: 200, body: body, headers: headers) }), calls]
+  end
+
+  def test_a_replayed_webhook_rotation_without_the_address_raises_and_says_it_was_applied
+    client, calls = rotated({ applied: true, replayed: true, message: 'Applied.' }, replayed: true)
+    [-> { client.strategies.rotate_webhook(ID, idempotency_key: 'rotate-1') },
+     -> { client.with_response.strategies.rotate_webhook(ID, idempotency_key: 'rotate-1') }].each do |call|
+      error = assert_raises(TradersPost::SecretNotReplayedError, &call)
+
+      assert_kind_of TradersPost::ApiError, error
+      assert_equal ['secret_not_replayed', 200, 'rotate-1', 'req_9'], [error.code, error.status, error.idempotency_key, error.request_id]
+      assert_equal 'true', error.headers['Idempotent-Replayed']
+      assert_equal '', error.body
+      assert_includes error.message, 'The body is left out'
+      refute_predicate error, :retryable?
+      refute_predicate error, :outcome_unknown?
+      assert_includes error.message, 'strategies.get_webhook'
+    end
+    assert_equal 2, calls.size
+  end
+
+  # A proxy may strip the header that marks a replay: the missing address is enough.
+  def test_a_rotation_without_the_address_raises_without_the_replay_header
+    client, = rotated({ applied: true, replayed: true }, replayed: false)
+    error = assert_raises(TradersPost::SecretNotReplayedError) { client.strategies.rotate_webhook(ID) }
+
+    assert_includes error.message, 'already rotated'
+    refute_predicate error, :outcome_unknown?
+  end
+
+  def test_a_rotation_without_the_address_that_does_not_say_it_was_applied_does_not_claim_it
+    [nil, {}, { url: nil }, { url: '' }, { applied: false }].each do |result|
+      client, = rotated(result, replayed: false)
+
+      assert_rotation_without_the_address(client, result.to_s, applied: false)
+    end
+    ['{"dry_run":false}', '{}'].each do |body|
+      assert_rotation_without_the_address(answering(200, 'application/json', body), body, applied: false)
+    end
+  end
+
+  def test_the_replay_header_alone_says_the_rotation_was_applied
+    [nil, {}, { url: '' }].each do |result|
+      client, = rotated(result, replayed: true)
+
+      assert_rotation_without_the_address(client, result.to_s, applied: true)
+    end
+  end
+
+  def assert_rotation_without_the_address(client, label, applied:)
+    error = assert_raises(TradersPost::SecretNotReplayedError, label) { client.strategies.rotate_webhook(ID, idempotency_key: 'rotate-1') }
+
+    assert_equal applied, error.message.include?('already rotated'), label
+    assert_equal !applied, error.message.include?('had no webhook address'), label
+    assert_includes error.message, 'strategies.get_webhook'
+    assert_equal ['secret_not_replayed', 'rotate-1'], [error.code, error.idempotency_key], label
+    refute_predicate error, :outcome_unknown?, label
+    refute_predicate error, :retryable?, label
+  end
+
+  def test_a_webhook_rotation_that_answers_the_address_returns_it
+    [false, true].each do |replayed|
+      result = { webhook_id: 'wh_1', url: 'https://webhooks.example/secret' }
+      result[:replayed] = true if replayed
+      client, = rotated(result, replayed: replayed)
+
+      assert_equal 'https://webhooks.example/secret', client.strategies.rotate_webhook(ID).url
+    end
+  end
+
+  # The answers of these operations hold a webhook address or stream tickets: no error of a 2xx keeps them.
+  SECRET_ANSWER_CALLS = {
+    'the webhook of a strategy' => ->(client, options) { client.strategies.get_webhook(ID, request_options: options) },
+    'a rotation' => ->(client, options) { client.strategies.rotate_webhook(ID, request_options: options) },
+    'a streaming session' => ->(client, options) { client.streaming.open(request_options: options) }
+  }.freeze
+
+  def test_no_error_of_a_2xx_answer_with_a_secret_keeps_or_repeats_its_body
+    body = '{"url":"https://webhooks.example/hunter2",}'
+    SECRET_ANSWER_CALLS.each do |name, call|
+      client = answering(200, 'application/json', body)
+      raising = { on_response: ->(_) { raise 'callback broke' } }
+      failures = [-> { call.(client, nil) }]
+      failures << -> { call.(client, raising) } unless name == 'the webhook of a strategy'
+      failures.each do |failure|
+        error = assert_raises(TradersPost::Error, name, &failure)
+
+        assert_equal '', error.body, name
+        assert_includes error.message, 'The body is left out', name
+        refute_includes error.full_message(highlight: false), 'hunter2', name
+      end
+    end
+    unwritten = JSON.generate(dry_run: true, result: { url: 'https://webhooks.example/hunter2' }, preview: nil)
+    error = assert_raises(TradersPost::DecodeError) { answering(200, 'application/json', unwritten).strategies.rotate_webhook(ID) }
+    assert_equal '', error.body
+    assert_includes error.message, 'The body is left out'
+  end
+
+  def test_an_error_status_of_an_operation_with_a_secret_keeps_its_body
+    SECRET_ANSWER_CALLS.each do |name, call|
+      error = assert_raises(TradersPost::ServerError, name) { call.(answering(502, 'application/json', '{"detail":"Upstream."}'), nil) }
+
+      assert_equal '{"detail":"Upstream."}', error.body, name
+    end
+  end
+
+  def test_a_callback_that_raises_after_a_write_keeps_the_body_of_an_answer_without_a_secret
+    body = '{"dry_run":false,"result":{"applied":true}}'
+    error = assert_raises(TradersPost::CallbackError) do
+      answering(200, 'application/json', body).strategies.enable(ID, request_options: { on_response: ->(_) { raise 'callback broke' } })
+    end
+
+    assert_equal body, error.body
+  end
+
+  # Code of the caller runs inside a call (its `on_response:`, its `http_client:`) and may call the SDK itself.
+  def test_a_call_made_inside_another_call_does_not_take_its_idempotency_key
+    unexpected = stubbed(body: JSON.generate(dry_run: true, result: nil, preview: nil))
+    inner = TradersPost::Client.new(TOKEN, http_client: unexpected)
+    nested = [
+      -> { assert_raises(TradersPost::DecodeError) { inner.strategies.enable(ID, idempotency_key: 'inner') } },
+      -> { TradersPost::Client.new(TOKEN, http_client: stubbed).account.get }
+    ]
+    nested.each do |call|
+      outer = TradersPost::Client.new(TOKEN, http_client: unexpected)
+      error = assert_raises(TradersPost::DecodeError) do
+        outer.strategies.enable(ID, idempotency_key: 'outer', request_options: { on_response: ->(_) { call.call } })
+      end
+      assert_equal 'outer', error.idempotency_key
+
+      calling = lambda do |request|
+        call.call
+        unexpected.call(request)
+      end
+      error = assert_raises(TradersPost::DecodeError) { TradersPost::Client.new(TOKEN, http_client: calling).strategies.enable(ID, idempotency_key: 'outer') }
+      assert_equal 'outer', error.idempotency_key
+    end
+  end
+
+  # They are not sent (the token is what authenticates), so they are refused rather than dropped in silence.
+  def test_a_user_and_password_in_the_base_url_are_refused_without_printing_them
+    ['https://user:hunter2@api.example:8443/v', 'https://user@api.example', 'https://user:hunter2 x@api.example', 'https://user:hunter2@api.example:x'].each do |url|
+      error = assert_raises(TradersPost::ConfigurationError, url) { TradersPost::Client.new(TOKEN, base_url: url) }
+
+      refute_includes error.full_message(highlight: false), 'hunter2', url
+      assert_nil error.cause
+    end
+  end
+
+  def test_the_connect_timeout_is_below_the_total_timeout_of_the_client_and_of_one_call
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+    client.account.get
+    client.account.get(request_options: { timeout: 0.5 })
+    TradersPost::Client.new(TOKEN, timeout: 5, http_client: stubbed(sent: sent)).account.get
+
+    assert_equal [10_000, 400, 4000], sent.map { |request| request.options[:connecttimeout_ms] }
+  end
+
+  # The webhook address accepts signals and a ticket opens a stream: neither belongs in a log.
+  def test_a_model_prints_no_webhook_address_and_no_stream_ticket
+    url = 'https://webhooks.example/trading/webhook/abc/secret-path'
+    session = TradersPost::Client.new(TOKEN, http_client: stubbed(status: 201, body: JSON.generate(
+      subprotocol: 'traderspost.v1', endpoints: { market: { url: 'wss://s.example/m', ticket: 'secret-ticket', expires_at: '2026-01-01T00:00:00Z' } }
+    ))).streaming.open
+    hook = TradersPost::Client.new(TOKEN, http_client: stubbed(body: JSON.generate(webhook_id: 'w1', url: url))).strategies.get_webhook(ID)
+
+    require 'pp'
+    [session, session.endpoints, session.endpoints.market, hook, [hook], { session: session }].each do |object|
+      [object.to_s, object.inspect, object.pretty_inspect].each do |text|
+        refute_includes text, 'secret-ticket'
+        refute_includes text, 'secret-path'
+      end
+    end
+    assert_includes session.endpoints.market.to_s, 'wss://s.example/m'
+    assert_equal 'secret-ticket', session.endpoints.market.ticket
+    assert_equal url, hook.to_h[:url]
+    assert_includes hook.to_json, url
+  end
+
   def test_the_token_is_read_from_the_environment
     previous = ENV.fetch('TRADERSPOST_TOKEN', nil)
     ENV['TRADERSPOST_TOKEN'] = TOKEN
@@ -580,6 +1485,9 @@ class ContractTest < Minitest::Test
   def test_retryable_and_outcome_unknown_come_from_one_matrix
     answered = ->(code, **headers) { Typhoeus::Response.new(mock: true, code: code, headers: headers, body: '{}') }
     failed = ->(return_code) { Typhoeus::Response.new(mock: true, code: 0, return_code: return_code) }
+    on_409 = ->(code) { Typhoeus::Response.new(mock: true, code: 409, body: JSON.generate(code: code)) }
+    # ... with libcurl saying that no request began
+    unsent = ->(return_code) { Typhoeus::Response.new(mock: true, code: 0, return_code: return_code, **NOT_SENT) }
     order = TradersPost::CreateOrderInput.new(symbol: 'AAPL')
     reads = ->(client) { client.account.get }
     writes = ->(client) { client.strategies.enable(ID) }
@@ -606,12 +1514,15 @@ class ContractTest < Minitest::Test
       'write 408' => [writes, answered.call(408), false, true],
       'write 404' => [writes, answered.call(404), false, false],
       'write 422' => [writes, answered.call(422), false, false],
-      'write 409' => [writes, answered.call(409), false, false],
+      'write 409 without a code' => [writes, answered.call(409), false, true],
+      'write 409 with a code' => [writes, on_409.call('conflict'), false, false],
+      'write 409 in progress' => [writes, on_409.call('idempotency_in_progress'), false, true],
       'write 500' => [writes, answered.call(500), false, false],
+      'write 500 with the key kept' => [writes, answered.call(500, 'Idempotency-Key-Kept' => 'true'), false, true],
       'write timeout' => [writes, failed.call(:operation_timedout), false, true],
       'write reset' => [writes, failed.call(:recv_error), false, true],
-      'write connect failure before sending' => [writes, failed.call(:couldnt_connect), true, false],
-      'write DNS failure before sending' => [writes, failed.call(:couldnt_resolve_host), true, false],
+      'write connect failure before sending' => [writes, unsent.call(:couldnt_connect), true, false],
+      'write DNS failure before sending' => [writes, unsent.call(:couldnt_resolve_host), true, false],
       'preview 502' => [previews, answered.call(502), false, false],
       'order 500' => [orders, answered.call(500), false, true],
       'order 503 bare' => [orders, answered.call(503), false, true],
@@ -624,12 +1535,12 @@ class ContractTest < Minitest::Test
       'order 502' => [orders, answered.call(502), false, true],
       'order timeout' => [orders, failed.call(:operation_timedout), false, true],
       'order reset' => [orders, failed.call(:recv_error), false, true],
-      'order connect failure before sending' => [orders, failed.call(:couldnt_connect), true, false]
+      'order connect failure before sending' => [orders, unsent.call(:couldnt_connect), true, false]
     }
 
     cases.each do |label, (call, answer, retryable, unknown)|
-      http_client = ->(_request) { answer }
-      error = assert_raises(TradersPost::Error, label) { call.call(TradersPost::Client.new(TOKEN, http_client: http_client)) }
+      client = on_the_wire(answer)
+      error = assert_raises(TradersPost::Error, label) { call.call(client) }
 
       assert_equal retryable, error.retryable?, "#{label}: retryable?"
       assert_equal unknown, error.outcome_unknown?, "#{label}: outcome_unknown?"
@@ -800,6 +1711,28 @@ class ContractTest < Minitest::Test
       error = assert_raises(TradersPost::InvalidArgumentError, name.to_s) { client.account.get(request_options: { headers: { 'X-Trace-Id' => 'ok', name => 'x' } }) }
       assert_includes error.message, name.to_s
       assert_raises(TradersPost::InvalidArgumentError, name.to_s) { client.strategies.enable(ID, request_options: { headers: { name => 'x' } }) }
+    end
+    assert_empty sent
+  end
+
+  # A line break makes the HTTP library fail the request after the call was counted as sent, and other bytes would go out as they are.
+  def test_an_idempotency_key_or_a_header_that_is_not_printable_ascii_is_refused_before_anything_is_sent
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+    calls = lambda do |bad|
+      [-> { client.orders.cancel(ID, ID, idempotency_key: bad) }, -> { client.orders.cancel_all(ID, idempotency_key: bad) },
+       -> { client.positions.close_all(ID, request_options: { idempotency_key: bad }) }, -> { client.strategies.enable(ID, idempotency_key: bad) },
+       -> { client.strategies.enable(ID, request_options: { headers: { 'X-Trace-Id' => bad } }) },
+       -> { client.account.get(request_options: { headers: { 'X-Trace-Id' => bad } }) },
+       -> { client.account.get(request_options: { headers: { bad => 'x' } }) }]
+    end
+
+    ["key\r\nX-Injected: 1", "key\n", "key\u00e9", "key\x00", "\xff".dup.force_encoding(Encoding::UTF_8)].each do |bad|
+      calls.call(bad).each do |call|
+        error = assert_raises(TradersPost::InvalidArgumentError, bad.inspect, &call)
+        refute_predicate error, :outcome_unknown?, bad.inspect
+        refute_includes error.message, 'X-Injected'
+      end
     end
     assert_empty sent
   end
@@ -1067,6 +2000,51 @@ class ContractTest < Minitest::Test
     assert_equal(['Bearer access-1', 'Bearer access-2'], sent.map { |request| request.options[:headers]['Authorization'] })
   end
 
+  # Every model: a nil given for a nullable list or map is a value (it clears the setting), as for any other nullable member.
+  # A caller reads a problem from its own `JSON.parse`, with string keys, also one written again by `to_hash` or `to_json`.
+  def test_the_errors_of_a_problem_are_read_from_string_keys
+    entries = [
+      { 'field' => 'name', 'message' => 'Too long.' },
+      { 'code' => 'invalid-ticker', 'title' => 'Invalid ticker', 'description' => nil },
+      { 'field' => 'name', 'message' => 'Too long.', 'hint' => 'new in a later version' },
+      { 'code' => 'invalid-ticker', 'title' => nil, 'description' => 'Unknown.', 'severity' => 'high' }
+    ]
+    body = { 'type' => 'about:blank', 'title' => 'Refused.', 'status' => 422, 'code' => 'validation_failed', 'errors' => entries }
+    given = Marshal.load(Marshal.dump(body))
+
+    problem = TradersPost::Problem.build_from_hash(body)
+
+    assert_equal given, body, 'the hash of the caller was changed'
+    [problem, TradersPost::Problem.build_from_hash(JSON.parse(problem.to_json)), TradersPost::Problem.build_from_hash(problem.to_hash)].each do |read|
+      assert_equal [TradersPost::FieldError, TradersPost::SignalError] * 2, read.errors.map(&:class)
+      assert_equal ['Too long.', 'Invalid ticker', 'Too long.', nil], read.errors.map { |e| e.respond_to?(:message) ? e.message : e.title }
+    end
+  end
+
+  # An answer with a member added in a later version of the API is still read, as the kind its known members make it.
+  def test_an_outcome_with_an_unknown_member_is_read_as_the_kind_it_is
+    written = { 'dry_run' => false, 'result' => { 'applied' => true }, 'preview' => nil, 'added_later' => 1 }
+    preview = { 'dry_run' => true, 'result' => nil, 'preview' => {}, 'added_later' => 1 }
+
+    assert_equal false, TradersPost.const_get(:StrategiesEnableOutcome).build(written).dry_run
+    assert_equal true, TradersPost.const_get(:StrategiesEnableOutcome).build(preview).dry_run
+    assert_nil TradersPost.const_get(:StrategiesEnableOutcome).build({ 'nothing_known' => 1 })
+  end
+
+  def test_a_nil_of_a_nullable_list_or_map_is_kept
+    checked = []
+    TradersPost.constants.map { |name| TradersPost.const_get(name) }.grep(Class).select { |kind| kind.respond_to?(:acceptable_openapi_nullable) }.each do |model|
+      model.openapi_types.each do |name, type|
+        next unless type.to_s.start_with?('Array<', 'Hash<') && model.acceptable_openapi_nullable.include?(name)
+
+        value = model.new(name => nil)
+        assert value.to_h.key?(model.acceptable_attribute_map[name]), "#{model}##{name}"
+        checked << "#{model}##{name}"
+      end
+    end
+    assert_includes checked, 'TradersPost::UpdateStrategyInput#trading_windows'
+  end
+
   def test_a_nil_member_of_an_order_is_sent_like_one_left_out_and_a_setting_keeps_its_nil
     bodies = []
     http = lambda do |request|
@@ -1148,6 +2126,26 @@ class ContractTest < Minitest::Test
 
     [-> { client.orders.get(ID, '') }, -> { client.orders.cancel(ID, '') }, -> { client.orders.cancel_all('') }].each do |call|
       assert_includes assert_raises(TradersPost::InvalidArgumentError, &call).message, 'empty'
+    end
+    assert_empty sent
+  end
+
+  def test_a_nil_path_id_is_refused_before_anything_is_sent
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+
+    [-> { client.orders.get(ID, nil) }, -> { client.orders.cancel(nil, ID) }, -> { client.orders.cancel_all(nil) }].each do |call|
+      assert_raises(TradersPost::InvalidArgumentError, &call)
+    end
+    assert_empty sent
+  end
+
+  def test_an_empty_or_dot_path_id_is_refused_before_anything_is_sent
+    sent = []
+    client = TradersPost::Client.new(TOKEN, http_client: stubbed(sent: sent))
+
+    ['', '.', '..'].each do |id|
+      assert_raises(TradersPost::InvalidArgumentError, id.inspect) { client.orders.cancel(ID, id) }
     end
     assert_empty sent
   end
