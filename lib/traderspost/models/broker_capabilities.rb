@@ -199,7 +199,8 @@ module TradersPost
       end
 
       if attributes.key?(:'modes')
-        if (value = attributes[:'modes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'modes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'modes'))
           self.modes = value
         end
       else
@@ -207,7 +208,8 @@ module TradersPost
       end
 
       if attributes.key?(:'asset_classes')
-        if (value = attributes[:'asset_classes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'asset_classes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'asset_classes'))
           self.asset_classes = value
         end
       else
@@ -251,7 +253,8 @@ module TradersPost
       end
 
       if attributes.key?(:'supported_order_types')
-        if (value = attributes[:'supported_order_types']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'supported_order_types']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'supported_order_types'))
           self.supported_order_types = value
         end
       else
@@ -259,7 +262,8 @@ module TradersPost
       end
 
       if attributes.key?(:'time_in_forces')
-        if (value = attributes[:'time_in_forces']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'time_in_forces']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'time_in_forces'))
           self.time_in_forces = value
         end
       else
@@ -273,7 +277,8 @@ module TradersPost
       end
 
       if attributes.key?(:'order_classes')
-        if (value = attributes[:'order_classes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'order_classes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'order_classes'))
           self.order_classes = value
         end
       else
@@ -311,7 +316,8 @@ module TradersPost
       end
 
       if attributes.key?(:'supported_modify_fields')
-        if (value = attributes[:'supported_modify_fields']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'supported_modify_fields']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'supported_modify_fields'))
           self.supported_modify_fields = value
         end
       else

@@ -76,7 +76,8 @@ module TradersPost
       }
 
       if attributes.key?(:'emails')
-        if (value = attributes[:'emails']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'emails']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'emails'))
           self.emails = value
         end
       else

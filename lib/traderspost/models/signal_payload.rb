@@ -413,7 +413,8 @@ module TradersPost
       end
 
       if attributes.key?(:'extras')
-        if (value = attributes[:'extras']).is_a?(Hash)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'extras']).is_a?(Hash) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'extras'))
           self.extras = value
         end
       end

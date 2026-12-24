@@ -131,7 +131,8 @@ module TradersPost
       end
 
       if attributes.key?(:'channels')
-        if (value = attributes[:'channels']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'channels']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'channels'))
           self.channels = value
         end
       else

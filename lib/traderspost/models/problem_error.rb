@@ -29,6 +29,8 @@ module TradersPost
       # @param [Mixed] Data to be matched against the list of oneOf items
       # @return [Object] Returns the model or the data itself
       def build(data)
+        # the readers of the SDK hand over symbol keys, a caller's own JSON.parse string ones; a copy, so the caller's hash stays
+        data = data.transform_keys(&:to_sym) if data.is_a?(Hash)
         # Go through the list of oneOf items and attempt to identify the appropriate one.
         # Note:
         # - We do not attempt to check whether exactly one item matches.
@@ -44,12 +46,31 @@ module TradersPost
           end
         end
 
-        openapi_one_of.include?(:AnyType) ? data : nil
+        build_from_known_members(data) || (openapi_one_of.include?(:AnyType) ? data : nil)
       end
 
       private
 
       SchemaMismatchError = Class.new(StandardError)
+
+      # An object with a member this version does not know matches no item above: it is read as the item it shares the most members with.
+      def build_from_known_members(data)
+        return unless data.is_a?(Hash)
+
+        candidates = openapi_one_of.filter_map do |klass|
+          next if klass == :AnyType
+
+          const = TradersPost.const_get(klass)
+          known = data.slice(*const.acceptable_attributes) if const.respond_to?(:acceptable_attributes)
+          [klass, known] unless known.nil? || known.empty?
+        end
+        candidates.sort_by.with_index { |(_, known), index| [-known.size, index] }.each do |klass, known|
+          return find_and_cast_into_type(klass, known)
+        rescue SchemaMismatchError
+          next
+        end
+        nil
+      end
 
       # Note: 'File' is missing here because in the regular case we get the data _after_ a call to JSON.parse.
       def find_and_cast_into_type(klass, data)

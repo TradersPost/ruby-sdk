@@ -124,7 +124,8 @@ module TradersPost
       end
 
       if attributes.key?(:'canceled_order_ids')
-        if (value = attributes[:'canceled_order_ids']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'canceled_order_ids']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'canceled_order_ids'))
           self.canceled_order_ids = value
         end
       else
@@ -132,7 +133,8 @@ module TradersPost
       end
 
       if attributes.key?(:'failed')
-        if (value = attributes[:'failed']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'failed']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'failed'))
           self.failed = value
         end
       else
@@ -140,7 +142,8 @@ module TradersPost
       end
 
       if attributes.key?(:'unknown_order_ids')
-        if (value = attributes[:'unknown_order_ids']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'unknown_order_ids']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'unknown_order_ids'))
           self.unknown_order_ids = value
         end
       else
@@ -148,7 +151,8 @@ module TradersPost
       end
 
       if attributes.key?(:'not_attempted_order_ids')
-        if (value = attributes[:'not_attempted_order_ids']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'not_attempted_order_ids']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'not_attempted_order_ids'))
           self.not_attempted_order_ids = value
         end
       else

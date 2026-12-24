@@ -5,8 +5,11 @@
 # Run: ruby -w -I lib -I contract_tests contract_tests/oauth_test.rb
 require 'base64'
 require 'json'
+require 'zlib'
+require 'stringio'
 require 'minitest/autorun'
 require 'socket'
+require 'timeout'
 require 'uri'
 require 'traderspost'
 require 'traderspost/oauth'
@@ -59,6 +62,40 @@ class OAuthTest < Minitest::Test
 
   def verifier
     VECTORS['pkce']['verifier']
+  end
+
+  def test_an_address_error_of_the_http_client_is_not_kept_as_the_cause
+    stub = ->(_) { raise URI::InvalidURIError, 'bad URI https://proxy:hunter2@example.com' }
+    error = assert_raises(TradersPost::InvalidArgumentError) { oauth(stub, client_id: 'a').refresh(refresh_token: 'r') }
+
+    assert_nil error.cause
+    refute_includes error.full_message(highlight: false), 'hunter2'
+  end
+
+  def test_a_base_url_with_a_query_or_a_fragment_is_refused
+    ['https://api.example?x=1', 'https://api.example/v?', 'https://api.example#f'].each do |url|
+      assert_raises(TradersPost::ConfigurationError, url) { OAuthApi.new(base_url: url) }
+    end
+  end
+
+  def test_a_gzipped_oauth_answer_is_read
+    out = StringIO.new.binmode
+    writer = Zlib::GzipWriter.new(out)
+    writer.write('{"client_id":"app-1"}')
+    writer.close
+    server = TCPServer.new('127.0.0.1', 0)
+    api = Thread.new do
+      socket = server.accept
+      socket.readpartial(65_536)
+      socket.write("HTTP/1.1 201 Created\r\nContent-Encoding: identity, gzip\r\nContent-Length: #{out.string.bytesize}\r\nConnection: close\r\n\r\n")
+      socket.write(out.string)
+      socket.close
+    end
+
+    assert_equal 'app-1', OAuthApi.new(base_url: "http://127.0.0.1:#{server.addr[1]}").register(redirect_uris: ['https://app.example/cb']).client_id
+    api.join
+  ensure
+    server&.close
   end
 
   def test_the_code_challenge_is_the_one_of_the_rfc7636_example
@@ -342,7 +379,7 @@ class OAuthTest < Minitest::Test
     stalled = Thread.new { server.accept }
     started = Time.now
     error = assert_raises(TradersPost::TimeoutError) do
-      OAuthApi.new(client_id: 'a', base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 0.5).refresh(refresh_token: 'r1')
+      OAuthApi.new(client_id: 'a', base_url: "http://127.0.0.1:#{server.addr[1]}", timeout: 0.3).refresh(refresh_token: 'r1')
     end
 
     refute_kind_of TradersPost::OAuthError, error
@@ -413,6 +450,30 @@ class OAuthTest < Minitest::Test
     error = assert_raises(TradersPost::OAuthError) { oauth(Stub.new(200, "{\"pad\":\"#{'x' * (1 << 20)}\"}")).discover }
 
     assert_equal 'bad_response', error.code
+  end
+
+  # The answers of the token and the registration endpoints hold secrets: no error of a 2xx keeps or repeats them.
+  def test_no_error_of_a_2xx_answer_with_tokens_or_a_client_secret_keeps_or_repeats_its_body
+    calls = [
+      ->(api) { api.exchange(code: 'c', redirect_uri: 'https://a/cb', code_verifier: verifier) },
+      ->(api) { api.refresh(refresh_token: 'r1') },
+      ->(api) { api.register(redirect_uris: ['https://a/cb']) }
+    ]
+    answers = ['{"access_token":"hunter2",}', '["hunter2"]', '{"refresh_token":"hunter2","client_secret":"hunter2"}',
+               "{\"client_secret\":\"hunter2#{'x' * (1 << 20)}\"}"]
+    calls.each do |call|
+      answers.each do |answer|
+        error = assert_raises(TradersPost::OAuthError) { call.call(oauth(Stub.new(200, answer), client_id: 'app-1')) }
+
+        assert_equal '', error.body
+        assert_nil error.cause
+        assert_includes error.message, 'The body is left out'
+        refute_includes error.full_message(highlight: false), 'hunter2'
+      end
+    end
+    not_bearer = Stub.new(200, '{"access_token":"hunter2","token_type":"mac"}')
+    error = assert_raises(TradersPost::OAuthError) { oauth(not_bearer, client_id: 'app-1').refresh(refresh_token: 'r1') }
+    assert_includes error.message, 'The body is left out'
   end
 
   def test_no_redirect_is_followed_and_the_secret_is_never_sent_elsewhere
@@ -519,6 +580,8 @@ class OAuthTest < Minitest::Test
 
     assert_equal 'http://127.0.0.1:9/custom', stub.last.base_url
     assert_nil OAuthApi.resource_metadata_url('Bearer realm="api"')
+    # a header of a foreign server may hold bytes that are no UTF-8
+    assert_equal 'http://127.0.0.1:9/custom', OAuthApi.resource_metadata_url("Bearer realm=\"\xC9\", resource_metadata=\"http://127.0.0.1:9/custom\"")
   end
 
   def test_a_client_metadata_document_is_validated_and_written_as_a_public_app
@@ -584,6 +647,27 @@ class OAuthTest < Minitest::Test
     %w[secret-access secret-refresh secret-verifier secret-client hunter2].each { |text| refute_includes json, text }
   end
 
+  # ActiveSupport gives every Struct an `as_json` of all its members, which `to_json`, `render json:` and JSON log lines use.
+  def test_the_tokens_and_the_secret_are_not_in_as_json_either
+    objects = [
+      OAuthApi::TokenSet.new(access_token: 'secret-access', refresh_token: 'secret-refresh'),
+      OAuthApi::AuthorizationRequest.new(url: 'https://x', state: 's', code_verifier: 'secret-verifier'),
+      OAuthApi::RegisteredClient.new(client_id: 'c1', client_secret: 'secret-client'),
+      OAuthApi.new(client_id: 'a', client_secret: 'hunter2')
+    ]
+
+    objects.each do |object|
+      text = JSON.generate([object.as_json, object]) + object.to_json
+      %w[secret-access secret-refresh secret-verifier secret-client hunter2].each { |secret| refute_includes text, secret, object.class.name }
+    end
+  end
+
+  def test_a_client_metadata_document_is_the_same_document_as_json
+    document = OAuthApi::ClientMetadataDocument.new(client_id: 'https://app.example/client.json', client_name: 'x', redirect_uris: ['https://app.example/cb'])
+
+    assert_equal JSON.parse(document.to_json), JSON.parse(JSON.generate(document.as_json))
+  end
+
   def test_a_rebuilt_token_set_knows_when_it_expires
     assert OAuthApi::TokenSet.new(access_token: 'a', expires_at: Time.now - 1).expired?
     refute OAuthApi::TokenSet.new(access_token: 'a', expires_at: Time.now + 3600).expired?
@@ -602,7 +686,7 @@ class OAuthTest < Minitest::Test
     assert_equal 4.0, wait.call('4')
   end
 
-  # The shared behaviour tables of the vectors file: every case is read from it, none is copied here, so the nine SDKs cannot drift.
+  # The shared behaviour tables of the vectors file: every case is read from it, none is copied here, so the SDKs cannot drift.
   def table_cases(name)
     VECTORS.fetch(name).fetch('cases')
   end
@@ -1005,5 +1089,236 @@ class OAuthTest < Minitest::Test
     head, body = text.split("\r\n\r\n", 2)
     length = head[/^content-length: (\d+)/i, 1].to_i
     body.to_s.bytesize >= length
+  end
+
+  # --- a whole answer whose connection then breaks: the tokens were issued, and are issued once ---
+
+  WHOLE = {
+    refresh: ['{"access_token":"a1","token_type":"Bearer","refresh_token":"r2","expires_in":3600}', ->(oauth) { oauth.refresh(refresh_token: 'r1').refresh_token }, 'r2'],
+    exchange: ['{"access_token":"a1","token_type":"Bearer","refresh_token":"r2","expires_in":3600}', ->(oauth) { oauth.exchange(code: 'c', redirect_uri: 'https://app.example/cb', code_verifier: 'v' * 43).refresh_token }, 'r2'],
+    register: ['{"client_id":"app-1","client_secret":"s3cret","token_endpoint_auth_method":"client_secret_post"}', ->(oauth) { oauth.register(redirect_uris: ['https://app.example/cb']).client_secret }, 's3cret'],
+  }.freeze
+
+  # Runs `call` against a server that sends `body` in an answer that says more is to come, and then breaks the connection. It breaks
+  # once the client has `delivered` bytes, so that a reset cannot overtake them; `:stall` never does, and the time runs out.
+  def broken_off(call, body, how, status: 200, delivered: body.bytesize)
+    server = TCPServer.new('127.0.0.1', 0)
+    arrived = Queue.new
+    api = Thread.new do
+      socket = server.accept
+      socket.readpartial(65_536)
+      head = "HTTP/1.1 #{status} X\r\nContent-Type: application/json\r\n"
+      socket.write(how.start_with?('chunked') ? "#{head}Transfer-Encoding: chunked\r\n\r\n#{body.empty? ? '' : "#{body.bytesize.to_s(16)}\r\n#{body}\r\n"}" : "#{head}Content-Length: #{body.bytesize + 9}\r\n\r\n#{body}")
+      arrived.pop
+      socket.setsockopt(Socket::SOL_SOCKET, Socket::SO_LINGER, [1, 0].pack('ii')) if how.end_with?('RST')
+      socket.close unless how.end_with?('stall')
+      sleep if how.end_with?('stall')
+    end
+    watched = lambda do |request|
+      size = 0
+      request.on_body { |chunk| arrived << true if (size += chunk.bytesize) == delivered }
+      arrived << true if delivered.zero?
+      request.run
+    end
+    call.call(TradersPost::OAuth.new(client_id: 'c', base_url: "http://127.0.0.1:#{server.addr[1]}", http_client: watched, timeout: how.end_with?('stall') ? 0.3 : 5))
+  ensure
+    api&.kill
+    server&.close
+  end
+
+  def test_a_whole_answer_is_kept_when_the_connection_breaks_right_after_it
+    WHOLE.each do |name, (body, call, secret)|
+      ['chunked FIN', 'chunked RST', 'length FIN', 'length RST', 'length stall'].each do |how|
+        assert_equal secret, broken_off(call, body, how), "#{name}, #{how}"
+      end
+    end
+  end
+
+  def test_an_answer_cut_anywhere_inside_is_never_taken_for_a_whole_one
+    WHOLE.each do |name, (body, call, _)|
+      (0...body.bytesize).each do |size|
+        ['chunked FIN', 'length RST'].each do |how|
+          assert_raises(TradersPost::ConnectionError, "#{name} cut at #{size}, #{how}") { broken_off(call, body.byteslice(0, size), how) }
+        end
+      end
+    end
+  end
+
+  def test_a_refusal_whose_connection_breaks_is_still_no_answer
+    body, call, = WHOLE[:refresh]
+    assert_raises(TradersPost::ConnectionError) { broken_off(call, body, 'length FIN', status: 400) }
+  end
+
+  # --- one POST, one delivery: a code and a refresh token work once ---
+
+  # Answers a GET and keeps the connection; reads each POST and, the first time, closes without an answer. libcurl would send a POST
+  # again by itself when a connection it reused dies.
+  def test_an_oauth_post_is_never_sent_twice_by_a_reused_connection
+    server = TCPServer.new('127.0.0.1', 0)
+    posts = []
+    api = Thread.new do
+      loop do
+        Thread.new(server.accept) do |socket|
+          while (line = socket.gets)
+            head = line.dup
+            head << line while (line = socket.gets) && line != "\r\n"
+            length = head[/content-length: (\d+)/i, 1].to_i
+            socket.read(length) if length.positive?
+            if head.start_with?('POST')
+              posts << head.lines.first
+              break socket.close
+            end
+            socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+          end
+        rescue IOError, SystemCallError
+          nil
+        end
+      end
+    rescue IOError
+      nil
+    end
+    base = "http://127.0.0.1:#{server.addr[1]}"
+    oauth = TradersPost::OAuth.new(base_url: base, client_id: 'app')
+    3.times do
+      Typhoeus::Request.new("#{base}/warm", method: :get).run
+      assert_raises(TradersPost::ConnectionError) { oauth.refresh(refresh_token: 'once') }
+    end
+
+    assert_equal 3, posts.size
+  ensure
+    api&.kill
+    server&.close
+  end
+
+  # --- the README's token_provider example, run as written ---
+
+  ReadmeTokens = Struct.new(:access_token, :refresh_token, :fresh) do
+    def expired?(_margin) = !fresh
+  end
+
+  # An OAuth whose refresh says it was entered and then waits for the test; an exception handed to it is raised.
+  class GatedOAuth
+    attr_reader :sent, :entered, :answers
+
+    def initialize
+      @sent = []
+      @entered = Queue.new
+      @answers = Queue.new
+    end
+
+    def refresh(refresh_token:)
+      @sent << refresh_token
+      @entered << true
+      answer = @answers.pop
+      raise answer if answer.is_a?(Exception)
+
+      answer
+    end
+  end
+
+  # The provider of the README, with the test's `tokens`, `oauth` and `save`.
+  def readme_provider(oauth, saved)
+    readme = File.read(File.join(__dir__, '..', 'README.md'))
+    code = readme[/```ruby\n(lock = Mutex\.new.*?)```/m, 1]
+    refute_nil code, 'the README has no token_provider example'
+    app = Object.new
+    app.define_singleton_method(:provider_of) { |token_provider:| token_provider }
+    app.define_singleton_method(:save) { |tokens| saved << tokens.refresh_token }
+    scope = app.instance_eval { binding }
+    scope.local_variable_set(:oauth, oauth)
+    scope.local_variable_set(:tokens, ReadmeTokens.new('old-access', 'refresh-1', false))
+    scope.eval(code.sub('TradersPost::Client.new(token_provider:', 'provider_of(token_provider:'))
+  end
+
+  def renewed = ReadmeTokens.new('new-access', 'refresh-2', true)
+
+  def test_the_readme_provider_keeps_the_new_tokens_when_the_caller_that_started_the_refresh_is_killed
+    oauth = GatedOAuth.new
+    saved = []
+    provider = readme_provider(oauth, saved)
+    caller = Thread.new { provider.call }
+    oauth.entered.pop
+    caller.kill
+    caller.join
+    oauth.answers << renewed
+
+    assert_equal 'new-access', provider.call
+    assert_equal ['refresh-1'], oauth.sent
+    assert_equal ['refresh-2'], saved
+  end
+
+  def test_the_readme_provider_keeps_the_new_tokens_when_the_caller_times_out
+    oauth = GatedOAuth.new
+    saved = []
+    provider = readme_provider(oauth, saved)
+
+    assert_raises(Timeout::Error) { Timeout.timeout(0.05) { provider.call } }
+    oauth.answers << renewed
+
+    assert_equal 'new-access', provider.call
+    assert_equal ['refresh-1'], oauth.sent
+    assert_equal ['refresh-2'], saved
+  end
+
+  # A real program that ends while the refresh is running: Ruby waits for the thread that no interrupt reaches.
+  def test_a_program_that_ends_during_a_refresh_still_keeps_the_new_tokens
+    program = <<~'RUBY'
+      require 'timeout'
+      code = File.read('README.md')[/```ruby\n(lock = Mutex\.new.*?)```/m, 1].sub('TradersPost::Client.new(token_provider:', 'keep(token_provider:')
+      def keep(token_provider:) = token_provider
+      Tokens = Struct.new(:access_token, :refresh_token, :fresh) { def expired?(_margin) = !fresh }
+      tokens = Tokens.new('old', 'refresh-1', false)
+      oauth = Object.new
+      def oauth.refresh(refresh_token:) = (sleep 0.3; Tokens.new('new', 'refresh-2', true))
+      def save(tokens) = puts("saved #{tokens.refresh_token}")
+      provider = eval(code + "\nclient")
+      begin
+        Timeout.timeout(0.05) { provider.call }
+      rescue Timeout::Error
+        exit 3
+      end
+    RUBY
+    out = IO.popen(['ruby', '-e', program], chdir: File.join(__dir__, '..'), err: %i[child out], &:read)
+
+    assert_equal "saved refresh-2\n", out
+    assert_equal 3, $?.exitstatus
+  end
+
+  # `save` runs outside the lock: one that calls the API with the client does not stand in its own way.
+  def test_the_readme_provider_can_be_used_by_save
+    oauth = GatedOAuth.new
+    used = []
+    provider = nil
+    saved = []
+    saved.define_singleton_method(:<<) { |_token| used << provider.call }
+    provider = readme_provider(oauth, saved)
+    oauth.answers << renewed
+
+    assert_equal 'new-access', provider.call
+    assert_equal ['new-access'], used
+  end
+
+  def test_the_readme_provider_makes_one_refresh_for_two_callers
+    oauth = GatedOAuth.new
+    provider = readme_provider(oauth, [])
+    first = Thread.new { provider.call }
+    oauth.entered.pop
+    second = Thread.new { provider.call }
+    Thread.pass until second.status == 'sleep'
+    oauth.answers << renewed
+
+    assert_equal %w[new-access new-access], [first.value, second.value]
+    assert_equal ['refresh-1'], oauth.sent
+  end
+
+  def test_the_readme_provider_never_sends_a_refresh_token_again_after_a_refresh_that_failed
+    oauth = GatedOAuth.new
+    provider = readme_provider(oauth, [])
+    oauth.answers << TradersPost::ConnectionError.new('no answer')
+
+    assert_raises(TradersPost::ConnectionError) { provider.call }
+    error = assert_raises(RuntimeError) { provider.call }
+    assert_includes error.message, 'Sign in again'
+    assert_equal ['refresh-1'], oauth.sent
   end
 end

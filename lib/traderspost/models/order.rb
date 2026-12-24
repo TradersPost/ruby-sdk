@@ -533,7 +533,8 @@ module TradersPost
       end
 
       if attributes.key?(:'legs')
-        if (value = attributes[:'legs']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'legs']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'legs'))
           self.legs = value
         end
       else

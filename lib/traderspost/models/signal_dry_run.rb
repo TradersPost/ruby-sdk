@@ -98,7 +98,8 @@ module TradersPost
       end
 
       if attributes.key?(:'errors')
-        if (value = attributes[:'errors']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'errors']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'errors'))
           self.errors = value
         end
       else
@@ -106,7 +107,8 @@ module TradersPost
       end
 
       if attributes.key?(:'payload')
-        if (value = attributes[:'payload']).is_a?(Hash)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'payload']).is_a?(Hash) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'payload'))
           self.payload = value
         end
       else

@@ -97,7 +97,8 @@ module TradersPost
       end
 
       if attributes.key?(:'would_lock')
-        if (value = attributes[:'would_lock']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'would_lock']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'would_lock'))
           self.would_lock = value
         end
       else
@@ -105,7 +106,8 @@ module TradersPost
       end
 
       if attributes.key?(:'already_locked')
-        if (value = attributes[:'already_locked']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'already_locked']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'already_locked'))
           self.already_locked = value
         end
       else
@@ -113,7 +115,8 @@ module TradersPost
       end
 
       if attributes.key?(:'not_found')
-        if (value = attributes[:'not_found']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'not_found']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'not_found'))
           self.not_found = value
         end
       else

@@ -81,7 +81,8 @@ module TradersPost
       }
 
       if attributes.key?(:'data')
-        if (value = attributes[:'data']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'data']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'data'))
           self.data = value
         end
       else
@@ -89,7 +90,8 @@ module TradersPost
       end
 
       if attributes.key?(:'missing')
-        if (value = attributes[:'missing']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'missing']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'missing'))
           self.missing = value
         end
       else

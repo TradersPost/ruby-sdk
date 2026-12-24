@@ -16,10 +16,12 @@ module TradersPost
   #     |  |- ConflictError         409
   #     |  |- RateLimitError        429
   #     |  |- ServerError           5xx
-  #     |  `- DecodeError           a 2xx this gem could not read
+  #     |  |- DecodeError           a 2xx this gem could not read
+  #     |  `- SecretNotReplayedError  the change was applied, and the answer to a repeated key leaves its secret out
   #     |     (any other status raises ApiError itself: 405, 410, 413, ...)
-  #     |- ConnectionError          no answer: refused, reset, DNS, TLS (`cause` and `return_code` keep the reason)
+  #     |- ConnectionError          no whole answer: refused, reset, cut off, DNS, TLS (`cause` and `return_code` keep the reason)
   #     |- TimeoutError             the deadline passed, in the headers or in the body
+  #     |- CallbackError            the `on_response:` callback raised after a write the API answered
   #     |- ConfigurationError       a bad option, base URL or a missing token (nothing was sent)
   #     |  `- TokenProviderError    the `token_provider:` raised or returned no token (nothing was sent)
   #     `- InvalidArgumentError     a value the call refuses before sending it (nothing was sent)
@@ -32,7 +34,9 @@ module TradersPost
   # - `problem`: the whole `application/problem+json` body as a {Problem};
   # - `request_id`: the id to quote to support;
   # - `retry_after`: seconds (a Float) the API asked to wait, from `Retry-After` as delta-seconds or an HTTP date, or nil;
-  # - `body`: the raw body of the answer (a String, empty when there was none);
+  # - `body`: the raw body of the answer (a String, empty when there was none). The successful answer of `strategies.get_webhook`,
+  #   `strategies.rotate_webhook` or `streaming.open` holds a secret, as those of the OAuth token and registration endpoints do: no error
+  #   keeps it, and the message says it was left out;
   # - `headers`: all the response headers;
   # - `idempotency_key`: for a write, the Idempotency-Key the call was sent with, also when no answer came (a {TimeoutError}): repeat the
   #   call with `idempotency_key: error.idempotency_key` and the API applies it once. nil for a read;
@@ -41,8 +45,9 @@ module TradersPost
   # **The gem never retries a call.** Every failure raises one of these and the caller decides what to do, with the facts above.
   #
   # An exception that is not a StandardError (`Interrupt`, a `SignalException`) and cuts off a write is raised as it is, and answers
-  # `idempotency_key` and `outcome_unknown?` too (`e.respond_to?(:outcome_unknown?)`). `Timeout.timeout` without a class raises its own
-  # Timeout::Error around it: from Ruby 3.3 they are on that error's `cause`.
+  # `idempotency_key` and `outcome_unknown?` too (`e.respond_to?(:outcome_unknown?)`). `Timeout.timeout` without a class raises a
+  # Timeout::Error of its own, which answers neither: treat it around a write as an unknown outcome (from Ruby 3.3 its `cause` has
+  # them, on 3.1 nothing does). Pass your own `idempotency_key:`, or bound the call with `timeout:`.
   #
   # The message never carries headers or the body, so logging an error is safe. An uncaught error prints its status, code and request
   # id under the message (Ruby 3.2 and newer).
@@ -70,7 +75,7 @@ module TradersPost
 
     # Advice, not behavior: the gem never retries a call itself, the caller decides. True when sending the same call again is safe:
     # for a read, after a 429, 502, 503 or 504, or no answer at all (a timeout too). For a write, only after a 429, a 503 that carries
-    # `Retry-After` and says neither `outcome_unknown` nor `Idempotency-Key-Kept: true`, and a connection that failed before the
+    # `Retry-After`, whose body could be read and says neither `outcome_unknown` nor `Idempotency-Key-Kept: true`, and a connection that failed before the
     # request was sent; for an order or a position (broker) write only after a 429 and a failure before the request was sent, never a 503.
     #
     # It is **false** for every write whose outcome is unknown (a bare 502, 503 or 504, a timeout, a reset, a body cut short), and for
@@ -81,10 +86,12 @@ module TradersPost
 
     # True only for a write (POST, PUT, PATCH, DELETE) that may have been applied and for which there is no definitive answer: a timeout
     # or a lost connection after the request was sent, an error raised into the call, a 2xx that could not be read, a body that stalled, a bare 502, 503 or 504 (a 503 without `Retry-After`, or one
-    # that says `outcome_unknown` or `Idempotency-Key-Kept: true`), or a 408; and on any status when the answer says `outcome_unknown: true`.
+    # that says `outcome_unknown`), or a 408; and on any status when the answer says `outcome_unknown: true` or `Idempotency-Key-Kept: true`.
+    # For an order or a position (broker) write any 5xx counts, a 500 and a 503 with `Retry-After` included: the API cannot tell whether
+    # it reached the broker. For any write, so does a 5xx whose compressed body cannot be read.
     # Otherwise never for another 4xx. Never for a read, a preview (dry run) or a failure before the request was sent.
-    # A write answered 409 `idempotency_in_progress` (its key is in progress or kept) is unknown too: that answer does not say whether
-    # the first call was applied.
+    # A write answered 409 `idempotency_in_progress` (its key is in progress or kept), or a 409 without a readable code, is unknown
+    # too: it does not say whether the first call was applied.
     #
     # When it is true the call may have been applied: read the state, or repeat it with the same idempotency key
     # (`idempotency_key: error.idempotency_key`); never repeat it with a new key.
@@ -94,7 +101,8 @@ module TradersPost
 
     # What Ruby prints for an uncaught error, after the message: the status, the code and the request id to quote to support.
     def detailed_message(highlight: false, **)
-      base = super
+      # Ruby 3.1 has no `Exception#detailed_message` for `super` to call.
+      base = defined?(super) ? super : message
       facts = []
       facts << "HTTP #{status}" if status
       facts << code.to_s if code
@@ -135,7 +143,10 @@ module TradersPost
     # @return [Array<String>]
     def required_scopes
       scopes = problem&.required_scopes
-      scopes = JSON.parse(body)['required_scopes'] if scopes.nil? && !body.empty?
+      if scopes.nil? && !body.empty?
+        parsed = JSON.parse(body)
+        scopes = parsed['required_scopes'] if parsed.is_a?(Hash)
+      end
       Array(scopes).map(&:to_s)
     rescue JSON::ParserError
       []
@@ -157,10 +168,22 @@ module TradersPost
   # The API answered with a 2xx that this gem could not read (a body that is not the documented shape).
   class DecodeError < ApiError; end
 
-  # No answer arrived: the host could not be reached or the connection broke. `cause` keeps the reason.
+  # A write whose answer holds a secret (`strategies.rotate_webhook`) was answered without it, as the API answers a repeated idempotency
+  # key. `code` is `secret_not_replayed`; the outcome is not unknown and nothing is to be retried: read the address with
+  # `strategies.get_webhook`. The message says "already rotated" only when the answer does.
+  class SecretNotReplayedError < ApiError; end
+
+  # The `on_response:` callback raised after a write; `cause` is what it raised, except for `strategies.rotate_webhook` and
+  # `streaming.open`, whose errors keep no cause (it can repeat a secret) and name its class in the message. The API had answered:
+  # `status` and `outcome_unknown?` say what that answer means, and on an error status `code`, `problem` and `request_id` are the API's. After a read or a preview what the
+  # callback raised passes through unchanged.
+  class CallbackError < Error; end
+
+  # No whole answer arrived (it may have begun): the host could not be reached or the connection broke. `cause` keeps libcurl's reason.
+  # An error raised into a write (by an `http_client:`, `Thread#raise`) is named in the message and is not the cause.
   class ConnectionError < Error; end
 
-  # No answer arrived within the `timeout`, in the headers or in the body. `cause` keeps the reason.
+  # No whole answer arrived within the `timeout`, in the headers or in the body. `cause` keeps the reason.
   class TimeoutError < Error; end
 
   # A bad option, a bad base URL or gateway URL, or no token: nothing was sent.

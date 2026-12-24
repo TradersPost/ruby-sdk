@@ -38,13 +38,20 @@ class FakeGateway
   Entry = Struct.new(:kind, :ticket, :value)
 
   attr_reader :port, :log
+  # Set by a test: the accounts of each hello, `(ticket) -> [account]`, and what answers a subscribe instead of the usual,
+  # `(driver, state, message) -> void`.
+  attr_accessor :accounts_for, :on_subscribe
+  # Set by a test: the clock the real gateway's command limit is applied on (packages/stream-core `admitCommand`): 20 commands at once,
+  # then 10 a second, a ping always; the rest are refused with `limit_exceeded`, and 50 refusals in a row close the socket with 4429.
+  attr_accessor :command_clock
 
-  def initialize(expires_in: 900)
+  def initialize(expires_in: 900, reauthorized_in: expires_in)
     @server = TCPServer.new('127.0.0.1', 0)
     @port = @server.addr[1]
     @log = []
     @mutex = Mutex.new
     @expires_in = expires_in
+    @reauthorized_in = reauthorized_in
     @conns = []
     @acceptor = Thread.new { accept_loop }
   end
@@ -65,6 +72,13 @@ class FakeGateway
     @acceptor.join(2)
   end
 
+  def say(driver, state, **message) = send_json(driver, state, message)
+
+  # The usual answer to a subscribe.
+  def confirm(driver, state, message)
+    say(driver, state, type: 'subscribed', id: message['id'], subscription_id: "sub_#{message['id']}", channels: message['channels'], accounts: Array(message['accounts']), sources: Array(message['sources']))
+  end
+
   private
 
   def record(kind, ticket, value = nil) = @mutex.synchronize { @log << Entry.new(kind, ticket, value) }
@@ -72,6 +86,7 @@ class FakeGateway
   def accept_loop
     loop do
       io = @server.accept
+      io.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1) # what is said is sent, not held for the client's acknowledgement
       @conns << io
       Thread.new(io) { |conn| serve(conn) }
     end
@@ -95,9 +110,14 @@ class FakeGateway
     state[:ticket] = driver.env['HTTP_AUTHORIZATION'].to_s.sub(/\ABearer /, '')
     record(:handshake, state[:ticket], driver.env['HTTP_SEC_WEBSOCKET_PROTOCOL'])
     record(:path, state[:ticket], driver.env['PATH_INFO'].to_s)
-    if state[:ticket].start_with?('hs503')
+    if state[:ticket].start_with?('hsdate')
+      io.write("HTTP/1.1 503 Service Unavailable\r\nRetry-After: Sat, 01 Jan 2000 00:01:40 GMT\r\nContent-Length: 0\r\n\r\n")
+      io.close
+    elsif state[:ticket].start_with?('hs503')
       io.write("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 7\r\nContent-Length: 0\r\n\r\n")
       io.close
+    elsif state[:ticket].start_with?('hs401after')
+      io.write("HTTP/1.1 401 Unauthorized\r\nRetry-After: 9\r\nContent-Length: 0\r\n\r\n")
     elsif (match = state[:ticket].match(/\Ahs(401|403|404|409|408|429)/))
       io.write("HTTP/1.1 #{match[1]} Refused\r\nContent-Length: 0\r\n\r\n")
       io.close
@@ -109,7 +129,7 @@ class FakeGateway
   def opened(driver, state)
     send_json(driver, state, type: 'hello', protocol: 'traderspost.stream.v1', session_id: 'ses_fake', heartbeat_interval_ms: 25_000,
                              expires_at: (Time.now + @expires_in).utc.iso8601(3), limits: {},
-                             accounts: state[:ticket].start_with?('paper') ? [PAPER_ACCOUNT] : [],
+                             accounts: @accounts_for ? @accounts_for.call(state[:ticket]) : (state[:ticket].start_with?('paper') ? [PAPER_ACCOUNT] : []),
                              sources: state[:ticket].start_with?('src') ? [{ id: 'massive', state: 'up' }, { id: 'traderspost', state: 'up' }] : [])
     record(:open, state[:ticket])
   end
@@ -117,17 +137,39 @@ class FakeGateway
   def messaged(driver, state, message)
     record(:recv, state[:ticket], message)
     ticket = state[:ticket]
+    return unless admitted?(driver, state, message)
+
     case message['op']
     when 'subscribe' then subscribed(driver, state, message, ticket)
-    when 'unsubscribe' then send_json(driver, state, type: 'unsubscribed', id: message['id'], subscription_id: message['subscription_id'])
+    when 'unsubscribe'
+      send_json(driver, state, type: 'unsubscribed', id: message['id'], subscription_id: message['subscription_id'])
+      close_with(driver, state, 4410) if ticket.start_with?('idle')
     when 'ping' then send_json(driver, state, type: 'pong', id: message['id']) unless ticket.start_with?('quiet')
-    when 'reauthorize' then send_json(driver, state, type: 'reauthorized', id: message['id'], expires_at: (Time.now + @expires_in).utc.iso8601(3))
+    when 'reauthorize' then send_json(driver, state, type: 'reauthorized', id: message['id'], expires_at: (Time.now + @reauthorized_in).utc.iso8601(3))
     end
   end
 
+  def admitted?(driver, state, message)
+    return true if @command_clock.nil? || message['op'] == 'ping'
+
+    now = @command_clock.now
+    state[:tokens] = [20.0, (state[:tokens] || 20.0) + ((now - (state[:at] || now)) * 10)].min
+    state[:at] = now
+    if state[:tokens] >= 1
+      state[:tokens] -= 1
+      state[:refused] = 0
+      return true
+    end
+    record(:refused, state[:ticket], message)
+    send_json(driver, state, type: 'error', id: message['id'], code: 'limit_exceeded', message: 'Too many commands. Slow down.')
+    close_with(driver, state, 4429) if (state[:refused] += 1) >= 50
+    false
+  end
+
   def subscribed(driver, state, message, ticket)
+    return @on_subscribe.call(driver, state, message) if @on_subscribe
     return if ticket.start_with?('quiet')
-    return refuse(driver, state, message) if refused?(ticket, message)
+    return refuse(driver, state, message, ticket) if refused?(ticket, message)
 
     send_json(driver, state, type: 'subscribed', id: message['id'], subscription_id: 'sub1', channels: message['channels'],
                              accounts: ticket.start_with?('paper') ? [PAPER_ACCOUNT.fetch(:connection_account_id)] : [],
@@ -137,6 +179,9 @@ class FakeGateway
     when /\Ac(\d{4})/ then close_with(driver, state, Regexp.last_match(1).to_i)
     when /\Azero/
       send_json(driver, state, type: 'goodbye', reason: 'going_away', reconnect_after_ms: 0)
+      driver.close('restart', 4503)
+    when /\Ahugewait/
+      send_json(driver, state, type: 'goodbye', reason: 'going_away', reconnect_after_ms: 10**12)
       driver.close('restart', 4503)
     when /\Abye/
       send_json(driver, state, type: 'goodbye', reason: 'going_away', reconnect_after_ms: 300)
@@ -158,9 +203,10 @@ class FakeGateway
       (ticket.start_with?('refusem1') && message['id'] == 'm1')
   end
 
-  def refuse(driver, state, message)
+  def refuse(driver, state, message, ticket)
     send_json(driver, state, type: 'error', id: message['id'], code: 'limit_exceeded', message: 'Too many symbols.')
     send_json(driver, state, quote(0)) if message['id'] != 'm1'
+    close_with(driver, state, 4410) if ticket.include?('_idle')
   end
 
   def close_with(driver, state, code)
@@ -186,6 +232,8 @@ class FakeClient
   Endpoint = Struct.new(:url, :ticket, :expires_at)
 
   attr_reader :opened
+  # An error the next `open` raises, once.
+  attr_accessor :fail_next
 
   def initialize(gateway, tickets, error: nil, trading_endpoint: true)
     @gateway = gateway
@@ -200,6 +248,9 @@ class FakeClient
 
   def open(**)
     raise @error if @error
+
+    failure = @mutex.synchronize { @fail_next.tap { @fail_next = nil } }
+    raise failure if failure
 
     n = @mutex.synchronize { @opened += 1 }
     ticket = "#{@tickets[[n, @tickets.size].min - 1]}-#{n}"
@@ -219,8 +270,22 @@ class RemoteClient < FakeClient
 end
 
 class FakeClock
-  def initialize = (@now = 1000.0)
-  def call = @now
+  # How often the time was asked for: a stream asks on every turn of its loop.
+  attr_reader :reads
+
+  def initialize
+    @now = 1000.0
+    @reads = 0
+  end
+
+  def call
+    @reads += 1
+    @now
+  end
+
+  # For the test and the gateway, so that only the stream is counted.
+  def now = @now
+
   def advance(seconds) = (@now += seconds)
 end
 
@@ -359,6 +424,33 @@ class StreamTest < Minitest::Test
     refute_nil reauthorized.expires_at
   end
 
+  # An end that is not ahead schedules nothing: the gateway closes the socket then, and the reconnect takes over.
+  def test_a_session_end_that_is_already_past_is_not_renewed_in_a_loop
+    { { expires_in: -100 } => 0, { reauthorized_in: -100 } => 1 }.each do |gateway, renewals|
+      @gateway.stop
+      @gateway = FakeGateway.new(**gateway)
+      offset = 0
+      stream, client = build(%w[ok], wall_clock: -> { Time.now + offset }, ping_interval: 0.02)
+      pings = lambda do |more|
+        seen = @gateway.received('ping').size
+        wait_for { @gateway.received('ping').size >= seen + more }
+      end
+      collect(stream) do |event|
+        next unless event.is_a?(Stream::Unknown)
+
+        offset = 800
+        wait_for { @gateway.received('reauthorize').size == renewals }
+        pings.call(3)
+        offset = 1_000 # long after the soonest a session would be renewed again
+        pings.call(5)
+        :done
+      end
+
+      assert_equal renewals, @gateway.received('reauthorize').size, gateway.inspect
+      assert_equal renewals + 1, client.opened, gateway.inspect
+    end
+  end
+
   def test_a_session_shorter_than_the_renew_lead_is_renewed_at_half_its_life_not_in_a_loop
     @gateway.stop
     @gateway = FakeGateway.new(expires_in: 100)
@@ -394,14 +486,70 @@ class StreamTest < Minitest::Test
     end
   end
 
-  def test_idle_ends_the_endpoint_without_reconnecting
-    stream, client = build(['c4410'])
-    events = collect(stream) { nil }
+  def test_idle_reconnects_while_a_subscription_is_live
+    stream, client = build(%w[c4410 ok])
+    events = collect(stream) { |event| event.is_a?(Stream::Quote) && client.opened == 2 ? :done : nil }
+
+    closed = events.grep(Stream::Closed).first
+    assert_equal 4410, closed.code
+    assert_equal :reconnect, closed.action
+    assert_equal 2, client.opened
+  end
+
+  def test_idle_with_nothing_subscribed_ends_the_endpoint_without_reconnecting
+    stream, client = build(['idle'])
+    events = collect(stream) do |event|
+      stream.unsubscribe('m1') if event.is_a?(Stream::Subscribed)
+      nil
+    end
 
     closed = events.grep(Stream::Closed).first
     assert_equal 4410, closed.code
     assert_equal :stop, closed.action
     assert_equal 1, client.opened
+  end
+
+  def test_a_refused_subscription_does_not_keep_an_idle_endpoint_reconnecting
+    stream, = build(['refusetrading_idle'], trading: true)
+    events = collect(stream) { |event| event.is_a?(Stream::Closed) ? :done : nil }
+
+    closed = events.grep(Stream::Closed).first
+    assert_equal :trading, closed.endpoint
+    assert_equal :stop, closed.action
+  end
+
+  def test_a_subscription_after_its_endpoint_ended_as_idle_runs_it_again
+    stream, client = build(['idle'], trading: true)
+    markets = 0
+    collect(stream) do |event|
+      if event.is_a?(Stream::Subscribed) && event.channels == ['quotes']
+        markets += 1
+        stream.unsubscribe('m1') if markets == 1
+      elsif event.is_a?(Stream::Closed) && event.action == :stop
+        stream.subscribe(:market, %w[MSFT])
+      end
+      markets == 2 ? :done : nil
+    end
+
+    assert_equal 2, markets
+    assert_equal 2, client.opened, 'one session at the start, one for the endpoint that came back'
+  end
+
+  def test_a_token_provider_that_fails_for_an_endpoint_that_joins_a_connected_stream_is_retried
+    stream, client = build(['idle'], trading: true)
+    subscribed = 0
+    collect(stream) do |event|
+      if event.is_a?(Stream::Subscribed) && event.channels == ['quotes']
+        subscribed += 1
+        stream.unsubscribe('m1') if subscribed == 1
+      elsif event.is_a?(Stream::Closed) && event.action == :stop
+        client.fail_next = TradersPost::TokenProviderError.new('the refresh failed')
+        stream.subscribe(:market, %w[MSFT])
+      end
+      subscribed == 2 ? :done : nil
+    end
+
+    assert_equal 2, subscribed
   end
 
   def test_replaced_raises_after_the_events_before_it_without_reconnecting
@@ -449,6 +597,671 @@ class StreamTest < Minitest::Test
     assert_in_delta 1.0 + 1.0, waits.first, 0.0001, 'the back-off (1 s + jitter) is the floor, the 0.3 s asked only lengthens it'
   end
 
+  # The session request can take as long as the client's timeout: nothing waits for it once the stream is stopped.
+  def test_stop_does_not_wait_for_a_session_request_that_is_still_open
+    client = FakeClient.new(@gateway, %w[ok])
+    asked = Thread::Queue.new
+    release = Thread::Queue.new
+    client.define_singleton_method(:open) do |**|
+      asked << Thread.current
+      release.pop
+      super()
+    end
+    stream = Stream.new(client, market: %w[AAPL], trading: true, poll_interval: 0.01, sleeper: ->(_) {})
+    consumer = Thread.new { stream.each { nil } }
+    session_thread = asked.pop
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    stream.stop
+
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2
+    assert consumer.join(2), 'the consumer was left blocked'
+    assert asked.empty?, 'a second session was asked for'
+    refute_predicate session_thread, :alive?, 'the thread of the session request outlived stop'
+  ensure
+    release&.close
+  end
+
+  # A socket that always has more to read once it is switched on: numbered messages of no known type, between the gateway's own.
+  class FloodingSocket
+    attr_accessor :flooding
+
+    def initialize(socket)
+      @socket = socket
+      @number = 0
+    end
+
+    def pending = @flooding ? 1 : 0
+
+    def read_nonblock(length, exception: false)
+      chunk = @socket.read_nonblock(length, exception: exception)
+      return chunk unless chunk == :wait_readable && @flooding
+
+      text = JSON.generate(type: "flood.#{@number += 1}")
+      [0x81, text.bytesize].pack('CC') + text
+    end
+
+    def write(data) = @socket.write(data)
+    def close = @socket.close
+    def to_io = @socket
+  end
+
+  def test_a_socket_that_never_runs_dry_still_takes_commands_pings_and_stops_and_keeps_the_order
+    socket = nil
+    factory = ->(uri, **options) { socket = FloodingSocket.new(Stream.open_socket(uri, **options)) }
+    stream, = build(%w[ok], socket_factory: factory, ping_interval: 0.05)
+    numbers = []
+    pings = nil
+    collect(stream) do |event|
+      socket.flooding = true if event.is_a?(Stream::Quote)
+      next unless event.is_a?(Stream::Unknown) && event.raw['type'].start_with?('flood.')
+
+      numbers << event.raw['type'].delete_prefix('flood.').to_i
+      if numbers.size == 1
+        pings = @gateway.received('ping').size
+        stream.subscribe(:market, %w[TSLA])
+      end
+      :done if @gateway.received('subscribe').size >= 2 && @gateway.received('ping').size >= pings + 2
+    end
+
+    assert_equal (1..numbers.size).to_a, numbers
+    assert_operator @gateway.received('subscribe').size, :>=, 2
+    assert_operator @gateway.received('ping').size, :>=, pings + 2
+  ensure
+    socket&.flooding = false
+  end
+
+  # --- the gateway's command limit: every test below runs against it, on a fake clock
+
+  # A stream with `count` quote subscriptions (`m1` ..) on a gateway that enforces the limit, read on a thread of its own.
+  # Answers the stream, the clock and the events read so far.
+  def limited(count, spec: { symbols: %w[AAPL] }, extra: [], **options)
+    clock = @clock = FakeClock.new
+    @gateway.command_clock = clock
+    @gateway.on_subscribe ||= ->(driver, state, message) { @gateway.confirm(driver, state, message) }
+    @sockets = []
+    factory = ->(uri, **how) { Stream.open_socket(uri, **how).tap { |socket| @sockets << socket } }
+    stream, = build(%w[ok], market: spec, clock: clock, poll_interval: 0.002, socket_factory: factory, **options)
+    (count - 1).times { stream.subscribe(:market, spec) }
+    extra.each { |one| stream.subscribe(:market, one) }
+    events = Queue.new
+    Thread.new { stream.each { |event| events << event } }
+    wait_for { sent_ids.size >= [count, 15].min }
+    settle
+    [stream, clock, events]
+  end
+
+  # Waits until the stream has read all that was sent to it, has then been round its loop, so what the clock allows by now is written,
+  # and until the gateway has read all of it. The turns are counted and not timed: a stream that a busy machine holds up is waited for.
+  def settle
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
+    seen = turned = nil
+    loop do
+      sleep 0.005
+      before = seen
+      seen = @gateway.entries(:recv).size
+      if @sockets.any? { |socket| unread?(socket) }
+        turned = nil
+      else
+        turned ||= @clock.reads + 3
+        return if @clock.reads >= turned && before == seen
+      end
+      flunk 'the stream did not settle' if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    end
+  end
+
+  def unread?(socket) = !socket.closed? && !IO.select([socket], nil, nil, 0).nil?
+
+  # Moves the clock on an eighth of a second at a time until the block holds; answers how long that took on it.
+  def drive(clock)
+    started = clock.now
+    settle
+    until yield
+      flunk "not done after #{clock.now - started} seconds of the clock" if clock.now - started > 30
+
+      clock.advance(0.125)
+      settle
+    end
+    clock.now - started
+  end
+
+  def sent_ids(op = 'subscribe', ticket: nil)
+    @gateway.received(op).select { |entry| ticket.nil? || entry.ticket == ticket }.map { |entry| entry.value['id'] }
+  end
+
+  def ids(range) = range.map { |number| "m#{number}" }
+
+  def refusals = @gateway.entries(:refused).size
+
+  def test_twenty_five_subscriptions_are_paced_to_what_the_gateway_takes
+    _, clock, = limited(25)
+    assert_equal ids(1..15), sent_ids, 'fifteen at once'
+
+    taken = drive(clock) { sent_ids.size >= 25 }
+
+    assert_equal 0, refusals
+    assert_equal ids(1..25), sent_ids
+    assert_includes 1.25..2.0, taken, 'then one every 125 ms'
+  end
+
+  def test_twenty_five_subscriptions_are_paced_again_on_a_new_connection
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      @gateway.confirm(driver, state, message)
+      driver.close('restart', 4503) if state[:ticket] == 'ok-1' && message['id'] == 'm25'
+    end
+    _, clock, = limited(25)
+    drive(clock) { sent_ids(ticket: 'ok-2').size >= 15 }
+    taken = drive(clock) { sent_ids(ticket: 'ok-2').size >= 25 }
+
+    assert_equal 0, refusals
+    assert_equal ids(1..25), sent_ids(ticket: 'ok-2')
+    assert_operator taken, :<=, 2.0
+  end
+
+  def test_a_hundred_subscriptions_start_in_about_eleven_seconds_while_pings_and_messages_go_on
+    stream, clock, events = limited(100, ping_interval: 1)
+    taken = drive(clock) { sent_ids.size >= 100 }
+
+    assert_equal 0, refusals
+    assert_equal ids(1..100), sent_ids
+    assert_includes 10.625..12.0, taken
+    assert_equal 1, @gateway.entries(:handshake).size, 'one connection: a gateway that refused too often would have closed it (4429)'
+    assert_operator @gateway.received('ping').size, :>=, 9, 'pings are not held back'
+    drive(clock) { events.size >= 101 }
+    refute stream.stopped?
+  end
+
+  def test_eighteen_subscriptions_withdrawn_at_once_are_paced_too
+    stream, clock, = limited(25)
+    drive(clock) { sent_ids.size >= 25 }
+    clock.advance(5)
+    settle
+    (1..18).each { |number| assert stream.unsubscribe("m#{number}") }
+    wait_for { sent_ids('unsubscribe').size >= 15 }
+    settle
+    assert_equal 15, sent_ids('unsubscribe').size
+
+    drive(clock) { sent_ids('unsubscribe').size >= 18 }
+
+    assert_equal 0, refusals
+    assert_equal ids(1..18).map { |id| "sub_#{id}" }, @gateway.received('unsubscribe').map { |entry| entry.value['subscription_id'] }
+  end
+
+  def test_a_subscription_withdrawn_before_it_was_written_needs_no_command
+    stream, clock, = limited(25)
+    assert stream.unsubscribe('m20')
+    drive(clock) { sent_ids.size >= 24 }
+    drive(clock) { clock.now > 1005 }
+
+    assert_equal ids(1..25) - ['m20'], sent_ids
+    assert_empty sent_ids('unsubscribe')
+  end
+
+  def test_closing_while_commands_wait_ends_the_stream_at_once
+    stream, = limited(100)
+    Timeout.timeout(3) { stream.stop }
+
+    assert_equal 15, sent_ids.size
+    wait_for { @gateway.entries(:closed).size == 1 }
+  end
+
+  def test_a_renewal_goes_before_the_commands_that_wait
+    offset = 0
+    _, clock, = limited(40, wall_clock: -> { Time.now + offset })
+    offset = 800
+    drive(clock) { sent_ids('reauthorize').size == 1 }
+
+    ops = @gateway.entries(:recv).map { |entry| entry.value['op'] }
+    assert_operator ops.index('reauthorize'), :<=, 20, 'ahead of the 25 subscribes still waiting'
+    assert_equal 0, refusals
+  end
+
+  def test_an_account_removed_while_a_subscription_waits_is_not_asked_for
+    @gateway.accounts_for = ->(_) { [account('kept'), account('gone')] }
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      @gateway.confirm(driver, state, message)
+      access_changed(driver, state, removed: [account('gone')]) if message['id'] == 'm15'
+    end
+    _, clock, = limited(20, spec: { symbols: %w[AAPL], accounts: %w[kept gone] })
+    drive(clock) { sent_ids.size >= 20 }
+
+    assert_equal [%w[kept]] * 5, @gateway.received('subscribe').drop(15).map { |entry| entry.value['accounts'] }
+  end
+
+  def test_a_waiting_subscription_that_loses_its_only_account_is_reported_as_unsubscribed_once
+    @gateway.accounts_for = ->(_) { [account('kept'), account('gone')] }
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      @gateway.confirm(driver, state, message)
+      next unless message['id'] == 'm15'
+
+      2.times { access_changed(driver, state, removed: [account('gone')]) }
+    end
+    _, clock, events = limited(20, spec: { symbols: %w[AAPL], accounts: %w[kept] }, extra: [{ symbols: %w[TSLA], accounts: %w[gone] }])
+    drive(clock) { sent_ids.size >= 20 }
+    drive(clock) { clock.now > 1002 }
+
+    seen = Array.new(events.size) { events.pop }
+    ended = seen.grep(Stream::Unsubscribed)
+    assert_equal [['m21', nil, :market]], ended.map { |event| [event.id, event.subscription_id, event.endpoint] }
+    assert_operator seen.index { |event| event.is_a?(Stream::AccessChanged) }, :<, seen.index(ended.first)
+    assert_equal ids(1..20), sent_ids
+  end
+
+  # It would be written only in its turn, past the first fifteen, where it could not be refused to anyone any more.
+  def test_a_subscription_that_cannot_be_sent_as_json_is_refused_when_it_is_made
+    stream, = build(%w[ok])
+    bad = [{ symbols: ["AB\xFF"] }, { symbols: ["AB\xFF".b] }, { symbols: %w[AAPL], accounts: ["\xC3"] }, { symbols: %w[AAPL], min_interval_ms: Float::NAN }]
+    bad.each do |spec|
+      error = assert_raises(TradersPost::InvalidArgumentError, spec.inspect) { stream.subscribe(:market, spec) }
+      assert_match(/cannot be sent/, error.message)
+    end
+    assert_raises(TradersPost::InvalidArgumentError) { build(%w[ok], market: ["AB\xFF"]) }
+    assert_equal 'm2', stream.subscribe(:market, %w[TSLA]), 'a refused one takes no id'
+  end
+
+  def test_nothing_is_kept_of_a_subscription_that_was_withdrawn
+    stream, = build(%w[ok])
+    collect(stream) do |event|
+      next unless event.is_a?(Stream::Subscribed)
+
+      id = stream.subscribe(:market, %w[TSLA])
+      wait_for { sent_ids.include?(id) }
+      stream.unsubscribe(id)
+      held = stream.instance_variable_get(:@runners)[:market].subscriptions
+      refute held.instance_variables.any? { |name| held.instance_variable_get(name).then { |kept| kept.respond_to?(:key?) && kept.key?(id) } }
+      :done
+    end
+  end
+
+  # --- access.changed: what is replayed after a reconnect names only the accounts that are left (see the gateway's `applyGrant`)
+
+  def account(id, mode: 'paper') = { connection_account_id: id, mode: mode, broker_slug: 'alpaca', platform_broker_slug: 'alpaca' }
+
+  def access_changed(driver, state, removed: [], added: [])
+    @gateway.say(driver, state, type: 'access.changed', added: added, removed: removed.map { |entry| entry.slice(:connection_account_id, :mode).merge(reason: 'revoked') }, grant_version: 2)
+  end
+
+  # What the second connection is sent, when the first one's hello lists `before`, its subscribes are answered and `change` is said,
+  # and the socket then drops. `after` is what the later hellos list.
+  def replayed_after(change = {}, before: [account('kept'), account('gone')], after: before, market: nil, trading: nil, expect: 1)
+    @gateway.accounts_for = ->(ticket) { ticket.end_with?('-1') ? before : after }
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      @gateway.confirm(driver, state, message)
+      # each endpoint has a socket of its own, and each drops once
+      next unless state[:ticket].end_with?('-1')
+
+      access_changed(driver, state, **change) unless change.empty?
+      driver.close('restart', 4503)
+    end
+    stream, = build(%w[grant], market: market, trading: trading)
+    Thread.new { stream.each { nil } }
+    wait_for { second_subscribes.size >= expect }
+    stream.stop
+    second_subscribes
+  end
+
+  def second_subscribes = @gateway.received('subscribe').reject { |entry| entry.ticket.end_with?('-1') }.map(&:value)
+
+  def test_an_account_removed_by_access_changed_is_not_subscribed_again_after_a_reconnect_nor_when_it_returns
+    accounts = %w[kept gone]
+    sent = replayed_after({ removed: [account('gone')] }, market: nil, trading: { channels: %w[orders], accounts: accounts })
+
+    assert_equal ['kept'], sent.first['accounts']
+    assert_equal %w[kept gone], accounts, 'the list of the caller was changed'
+  end
+
+  def test_a_subscription_without_accounts_and_quotes_beside_a_narrowed_one_are_untouched
+    sent = replayed_after({ removed: [account('gone')] }, market: { symbols: %w[AAPL] }, trading: { accounts: %w[kept gone] }, expect: 2)
+    by_id = sent.to_h { |command| [command['id'], command] }
+
+    assert_equal ['AAPL'], by_id['m1']['symbols']
+    refute by_id['m1'].key?('accounts')
+    assert_equal ['kept'], by_id['t1']['accounts']
+  end
+
+  def test_an_account_still_listed_in_another_mode_is_kept
+    both = [account('gone'), account('gone', mode: 'live'), account('kept')]
+    sent = replayed_after({ removed: [account('gone', mode: 'live')] }, before: both, market: nil, trading: { accounts: %w[kept gone] })
+
+    assert_equal %w[kept gone], sent.first['accounts']
+  end
+
+  def test_a_removed_account_named_with_its_mode_is_not_subscribed_again
+    accounts = %w[kept gone].map { |id| { connection_account_id: id, mode: 'paper' } }
+    sent = replayed_after({ removed: [account('gone')] }, market: nil, trading: { accounts: accounts })
+
+    assert_equal ['kept'], sent.first['accounts'].map { |ref| ref['connection_account_id'] }
+    assert_equal %w[kept gone], accounts.map { |ref| ref[:connection_account_id] }, 'the list of the caller was changed'
+  end
+
+  def test_a_removed_account_given_with_string_keys_or_without_a_mode_is_not_subscribed_again
+    accounts = [{ 'connection_account_id' => 'kept' }, { 'connection_account_id' => 'gone', 'mode' => 'paper' }, { connection_account_id: 'gone' }]
+    sent = replayed_after({ removed: [account('gone')] }, market: nil, trading: { accounts: accounts })
+
+    assert_equal [{ 'connection_account_id' => 'kept' }], sent.first['accounts']
+  end
+
+  def test_a_removed_mode_takes_the_entry_naming_it_and_leaves_the_account_named_without_one
+    both = [account('gone'), account('gone', mode: 'live'), account('kept')]
+    accounts = [{ connection_account_id: 'gone', mode: 'live' }, 'gone', { connection_account_id: 'gone' }, { connection_account_id: 'kept', mode: 'paper' }]
+    sent = replayed_after({ removed: [account('gone', mode: 'live')] }, before: both, market: nil, trading: { accounts: accounts })
+
+    assert_equal ['gone', { 'connection_account_id' => 'gone' }, { 'connection_account_id' => 'kept', 'mode' => 'paper' }], sent.first['accounts']
+  end
+
+  def test_a_mode_missing_from_a_later_hello_takes_the_entry_naming_it
+    before = [account('gone'), account('gone', mode: 'live'), account('kept')]
+    accounts = [{ connection_account_id: 'gone', mode: 'live' }, { connection_account_id: 'gone', mode: 'paper' }, { connection_account_id: 'unlisted', mode: 'live' }]
+    sent = replayed_after(before: before, after: [account('gone'), account('kept')], market: nil, trading: { accounts: accounts })
+
+    assert_equal %w[gone unlisted], sent.first['accounts'].map { |ref| ref['connection_account_id'] }
+    assert_equal %w[paper live], sent.first['accounts'].map { |ref| ref['mode'] }
+  end
+
+  def test_the_last_account_removed_leaves_the_sources_and_never_an_empty_list
+    sent = replayed_after({ removed: [account('gone')] }, market: { symbols: %w[AAPL], sources: %w[massive], accounts: %w[gone] })
+
+    assert_equal ['massive'], sent.first['sources']
+    refute sent.first.key?('accounts')
+  end
+
+  def test_the_last_account_removed_without_sources_stops_the_subscription
+    sent = replayed_after({ removed: [account('gone')] }, market: { symbols: %w[AAPL] }, trading: { accounts: %w[gone] })
+
+    assert_equal ['m1'], sent.map { |command| command['id'] }
+  end
+
+  def test_an_account_missing_from_a_later_hello_is_dropped_and_one_never_listed_is_left
+    sent = replayed_after(after: [account('kept')], market: nil, trading: { accounts: %w[kept gone unlisted] })
+
+    assert_equal %w[kept unlisted], sent.first['accounts']
+  end
+
+  def test_every_account_gone_while_disconnected_is_sent_once_more_so_the_refusal_is_told
+    @gateway.accounts_for = ->(ticket) { ticket.end_with?('-1') ? [account('gone')] : [] }
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      if state[:ticket].end_with?('-1')
+        @gateway.confirm(driver, state, message)
+        driver.close('restart', 4503)
+      else
+        @gateway.say(driver, state, type: 'error', id: message['id'], code: 'not_found', message: 'No such account.')
+      end
+    end
+    stream, = build(%w[grant], market: nil, trading: { accounts: %w[gone] })
+
+    assert_raises(TradersPost::StreamSubscriptionRefusedError) { collect(stream) { nil } }
+    assert_equal [%w[gone]], second_subscribes.map { |command| command['accounts'] }
+  end
+
+  # The change reaches the client before the answer to a subscribe it had already sent: that one is refused whole, and is sent once more.
+  def test_a_subscribe_refused_for_an_account_removed_before_its_answer_is_sent_again_with_what_is_left
+    @gateway.accounts_for = ->(_) { [account('kept'), account('gone')] }
+    refusals = 1
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      if refusals.positive?
+        refusals -= 1
+        access_changed(driver, state, removed: [account('gone')])
+        @gateway.say(driver, state, type: 'error', id: message['id'], code: 'not_found', message: 'No such account.')
+      else
+        @gateway.confirm(driver, state, message)
+      end
+    end
+    stream, = build(%w[grant], market: nil, trading: { accounts: %w[kept gone] })
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Subscribed) }
+
+    assert_equal [%w[kept gone], %w[kept]], @gateway.received('subscribe').map { |entry| entry.value['accounts'] }
+    assert_empty events.grep(Stream::ErrorMessage)
+  end
+
+  def test_a_subscribe_refused_again_after_it_was_narrowed_is_told
+    @gateway.accounts_for = ->(_) { [account('kept'), account('gone')] }
+    changed = false
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      access_changed(driver, state, removed: [account('gone')]) unless changed
+      changed = true
+      @gateway.say(driver, state, type: 'error', id: message['id'], code: 'not_found', message: 'No such account.')
+    end
+    stream, = build(%w[grant], market: nil, trading: { accounts: %w[kept gone] })
+
+    assert_raises(TradersPost::StreamSubscriptionRefusedError) { collect(stream) { nil } }
+    assert_equal 2, @gateway.received('subscribe').size
+  end
+
+  # What was asked for is copied when the subscription is made: the caller's lists are theirs to change.
+  def test_lists_changed_after_a_subscription_was_made_do_not_change_what_is_replayed
+    market = { symbols: [+'AAPL'], sources: [+'massive'], accounts: [+'kept'] }
+    trading = { channels: [+'orders'], accounts: [+'kept'], asset_classes: [+'us_equity'], events: [+'fill'] }
+    added = [+'MSFT']
+    @gateway.accounts_for = ->(_) { [account('kept')] }
+    @gateway.on_subscribe = lambda do |driver, state, message|
+      @gateway.confirm(driver, state, message)
+      next unless state[:ticket].end_with?('-1')
+
+      (market.values + trading.values + [added]).each do |list|
+        list.each { |value| value << '-changed' }
+        list.clear
+      end
+      driver.close('restart', 4503)
+    end
+    stream, = build(%w[grant], market: market, trading: trading)
+    stream.subscribe(:market, added)
+    Thread.new { stream.each { nil } }
+    wait_for { second_subscribes.size >= 3 }
+    stream.stop
+    sent = second_subscribes.to_h { |command| [command['id'], command.except('id', 'op')] }
+
+    assert_equal({ 'channels' => ['quotes'], 'symbols' => ['AAPL'], 'sources' => ['massive'], 'accounts' => ['kept'] }, sent['m1'])
+    assert_equal({ 'channels' => ['quotes'], 'symbols' => ['MSFT'] }, sent['m2'])
+    assert_equal({ 'channels' => ['orders'], 'accounts' => ['kept'], 'asset_classes' => ['us_equity'], 'events' => ['fill'] }, sent['t1'])
+  end
+
+  def test_a_goodbye_wait_is_capped_at_an_hour
+    waits = []
+    stream, = build(%w[hugewait ok], sleeper: ->(seconds) { waits << seconds })
+    collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal [3600], waits
+  end
+
+  def test_a_refused_handshake_waits_for_a_retry_after_given_as_a_date
+    waits = []
+    stream, = build(%w[hsdate ok], sleeper: ->(seconds) { waits << seconds }, wall_clock: -> { Time.utc(2000, 1, 1) })
+    collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal [100.0], waits
+  end
+
+  def test_a_ping_interval_or_silence_limit_that_is_not_positive_is_refused
+    %i[ping_interval silence_limit].product([0, -1, Float::NAN, nil, '5']).each do |option, value|
+      assert_raises(TradersPost::InvalidArgumentError, "#{option}: #{value.inspect}") { build(%w[ok], option => value) }
+    end
+  end
+
+  def test_a_refused_gateway_or_proxy_address_does_not_print_its_password
+    error = assert_raises(TradersPost::ConfigurationError) { Stream.gateway_base('wss://user:hunter2@relay.internal') }
+    refute_includes error.message, 'hunter2'
+
+    proxy = TCPServer.new('127.0.0.1', 0)
+    ['http://user:hunter2 x@proxy.example', "http://user:hunter2%zz@127.0.0.1:#{proxy.addr[1]}"].each do |address|
+      error = assert_raises(StandardError) { Stream.open_socket(URI('ws://stream.example'), proxy: address, connect_timeout: 1) }
+      refute_includes error.message, 'hunter2'
+    end
+  ensure
+    proxy&.close
+  end
+
+  # A parser's own error repeats the address: it must not travel along as the cause.
+  def test_an_unparseable_gateway_or_proxy_address_carries_no_cause_with_its_password
+    ['wss://user:hunter2 x@relay.internal', 'wss://user:hunter2@relay.internal:x', 'wss://user:hunter2#@relay.internal', 'wss://user:hunter2\\@relay.internal',
+     "wss://user:hunter2\u00e9@relay.internal"].each do |address|
+      [-> { TradersPost::Client.new('t', gateway_url: address) }, -> { TradersPost::Client.new('t').stream(market: %w[AAPL], gateway_url: address) }].each do |build_it|
+        error = assert_raises(TradersPost::ConfigurationError, address, &build_it)
+
+        refute_includes error.full_message(highlight: false), 'hunter2', address
+        assert_nil error.cause
+      end
+    end
+  end
+
+  # REST and the OAuth helpers give the address to libcurl, a stream writes CONNECT itself: what each takes, and refuses.
+  PROXIES = {
+    # address => [REST and OAuth, streams]
+    'http://proxy.example:3128' => [true, true],
+    'HTTP://proxy.example' => [true, true],
+    'http://user:p%40ss+word@proxy.example:3128/' => [true, true],
+    'http://[::1]:3128' => [true, true],
+    'proxy.example:3128' => [true, false],
+    'proxy.example' => [true, false],
+    'localhost:3128' => [true, false],
+    '127.0.0.1:3128' => [true, false],
+    '[::1]:3128' => [true, false],
+    'user:hunter2@proxy.example:3128' => [true, false],
+    'https://proxy.example:3128' => [true, false],
+    'socks4://proxy.example:1080' => [true, false],
+    'socks4a://proxy.example:1080' => [true, false],
+    'socks5://user:hunter2@proxy.example:1080' => [true, false],
+    'socks5h://proxy.example:1080' => [true, false],
+    'http://user:hunter2^x@proxy.example:3128' => [true, false],
+    "http://user:hunter2\0@proxy.example:3128" => [false, false],
+    "http://user:hunter2@proxy.example:3128\r\nX: y" => [false, false],
+    "http://user:hunter2\t@proxy.example" => [false, false],
+    'http://user:hunter2@bad:99999' => [false, false],
+    'http://user:hunter2@proxy.example:0' => [false, false],
+    'http://user:hunter2@proxy.example:65536' => [false, false],
+    'http://user:hunter2@proxy.example:abc' => [false, false],
+    'http://user:hunter2@:3128' => [false, false],
+    'http://' => [false, false],
+    'user:hunter2@' => [false, false],
+    'http://user:hunter2@pro xy.example' => [false, false],
+    'http://user:hunter2@::1:3128' => [false, false],
+    'ftp://user:hunter2@proxy.example' => [false, false],
+    'file:///etc/hunter2' => [false, false]
+  }.freeze
+
+  def test_which_proxy_addresses_rest_oauth_and_streams_take
+    PROXIES.each do |proxy, (rest, streams)|
+      makers = { client: -> { TradersPost::Client.new('token', proxy: proxy) }, oauth: -> { TradersPost::OAuth.new(client_id: 'app', proxy: proxy) } }
+      makers.each do |who, make|
+        next make.call if rest
+
+        assert_no_password(assert_raises(TradersPost::ConfigurationError, "#{who}: #{proxy.inspect}", &make), proxy)
+      end
+
+      # a stream of a client with this proxy, and one given it as its own option
+      streamed = [-> { TradersPost::Client.new('token').stream(market: %w[AAPL], proxy: proxy) }]
+      streamed << -> { TradersPost::Client.new('token', proxy: proxy).stream(market: %w[AAPL]) } if rest
+      streamed.each do |make|
+        next make.call if streams
+
+        error = assert_raises(TradersPost::ConfigurationError, "stream: #{proxy.inspect}", &make)
+        assert_no_password(error, proxy)
+        assert_includes error.message, 'CONNECT' if rest
+      end
+    end
+  end
+
+  def assert_no_password(error, proxy)
+    refute_includes error.full_message(highlight: false), 'hunter2', proxy.inspect
+    assert_nil error.cause, proxy.inspect
+  end
+
+  def test_an_empty_proxy_means_none_for_a_stream_as_it_does_for_rest
+    proxies = []
+    factory = lambda do |_uri, proxy:, **|
+      proxies << proxy
+      raise IOError, 'stop here'
+    end
+    stream, = build(%w[ok], proxy: '', socket_factory: factory, max_attempts: 1, trading_endpoint: false)
+
+    assert_raises(TradersPost::ConnectionError) { collect(stream) { nil } }
+    assert_equal [nil, nil], proxies
+  end
+
+  def test_a_refused_handshake_raises_the_class_the_rest_calls_raise_for_its_status
+    { 402 => TradersPost::PaymentRequiredError, 404 => TradersPost::NotFoundError, 409 => TradersPost::ConflictError, 418 => TradersPost::ApiError }.each do |status, klass|
+      connection = Stream::Connection.new(nil, :market, nil, nil, nil)
+
+      assert_instance_of klass, connection.send(:handshake_error, status), status.to_s
+    end
+  end
+
+  def test_a_stream_turned_into_json_shows_neither_the_proxy_password_nor_a_ticket
+    stream, = build(%w[ok], proxy: 'http://user:hunter2@127.0.0.1:1')
+
+    assert_equal stream.inspect.to_json, stream.to_json
+    assert_equal stream.inspect, stream.as_json
+    assert_equal stream.inspect, stream.to_s
+    refute_includes JSON.generate([stream]), 'hunter2'
+  end
+
+  def test_a_ca_file_of_a_stream_is_checked_as_the_client_checks_one
+    client = TradersPost::Client.new('token')
+
+    assert_raises(TradersPost::ConfigurationError) { client.stream(market: %w[AAPL], ca_file: '/no/such.pem') }
+    assert_nil client.stream(market: %w[AAPL], ca_file: '').ca_file
+  end
+
+  def proxy_that_answers(answer)
+    server = TCPServer.new('127.0.0.1', 0)
+    seen = Queue.new
+    thread = Thread.new do
+      socket = server.accept
+      head = +''
+      head << socket.readpartial(4096) until head.include?("\r\n\r\n")
+      seen << head
+      socket.write(answer)
+      sleep
+    rescue IOError, SystemCallError
+      nil
+    end
+    yield "http://127.0.0.1:#{server.addr[1]}", seen
+  ensure
+    thread&.kill
+    server&.close
+  end
+
+  def test_an_ipv6_address_is_bracketed_in_the_request_for_a_tunnel
+    proxy_that_answers("HTTP/1.1 200 OK\r\n\r\n") do |address, seen|
+      Stream.open_socket(URI('ws://[::1]:8443'), proxy: address, connect_timeout: 2).close
+
+      assert_match(/\ACONNECT \[::1\]:8443 HTTP\/1\.1\r\nHost: \[::1\]:8443\r\n/, seen.pop)
+    end
+  end
+
+  def test_a_proxy_answer_whose_headers_do_not_end_is_no_tunnel
+    proxy_that_answers("HTTP/1.1 200 OK\r\nX-Fill: #{'a' * 20_000}\r\n\r\n") do |address, _seen|
+      error = assert_raises(IOError) { Stream.open_socket(URI('ws://stream.example'), proxy: address, connect_timeout: 2) }
+
+      assert_includes error.message, 'proxy'
+    end
+  end
+
+  # `finish` writes a request under the stream's lock, so it is read under it too: a half-written one must not be seen.
+  def test_a_session_request_is_not_read_while_it_is_being_finished
+    stream, = build(%w[ok])
+    stream.instance_variable_set(:@session_request, { taken: [:market] })
+    writing = stream.instance_variable_get(:@mutex)
+    reader = nil
+    writing.synchronize do
+      reader = Thread.new { stream.instance_variable_get(:@session_mutex).synchronize { stream.send(:session_request, :trading) } }
+      Thread.pass until reader.status != 'run'
+
+      assert reader.alive?, 'the request was read while it could be written'
+    end
+    reader.join
+  end
+
+  def test_account_ids_are_subscribed_in_lower_case_as_the_gateway_compares_them
+    upper = 'AB12CD34-0000-4000-8000-00000000000A'
+    accounts = [upper, { connection_account_id: upper, mode: 'paper' }, { 'connection_account_id' => upper }]
+    @gateway.accounts_for = ->(_) { [account(upper.downcase)] }
+    stream, = build(%w[grant], market: { symbols: %w[AAPL], accounts: accounts }, trading: nil)
+    collect(stream) { |event| :done if event.is_a?(Stream::Subscribed) }
+
+    assert_equal [upper.downcase, { 'connection_account_id' => upper.downcase, 'mode' => 'paper' }, { 'connection_account_id' => upper.downcase }],
+                 @gateway.received('subscribe').first.value['accounts']
+    assert_equal upper, accounts.first
+  end
+
   def test_a_refused_handshake_waits_for_retry_after
     waits = []
     stream, client = build(%w[hs503 ok], sleeper: ->(seconds) { waits << seconds })
@@ -474,6 +1287,45 @@ class StreamTest < Minitest::Test
     collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
 
     assert_equal [1.25, 2.25, 4.25, 8.25], waits
+  end
+
+  def test_an_attempt_that_never_connected_does_not_count_as_stayed_up_however_long_it_took
+    clock = FakeClock.new
+    client = FakeClient.new(@gateway, %w[ok])
+    client.define_singleton_method(:open) do |**|
+      clock.advance(31)
+      raise TradersPost::TimeoutError, 'The request timed out.'
+    end
+    stream = Stream.new(client, market: %w[AAPL], clock: clock, max_attempts: 2, sleeper: ->(_) {}, jitter: -> { 0.5 })
+    @streams << stream
+
+    error = assert_raises(TradersPost::ConnectionError) { collect(stream) { nil } }
+    assert_includes error.message, 'after 2 attempts'
+  end
+
+  def test_the_time_a_session_took_is_not_time_the_connection_stayed_up
+    clock = FakeClock.new
+    client = FakeClient.new(@gateway, %w[c1000 c1000 c1000 ok])
+    client.define_singleton_method(:open) do |**options|
+      clock.advance(31)
+      super(**options)
+    end
+    waits = []
+    stream = Stream.new(client, market: %w[AAPL], poll_interval: 0.01, clock: clock, sleeper: ->(seconds) { waits << seconds }, jitter: -> { 0.25 })
+    @streams << stream
+    collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal [1.25, 2.25, 4.25], waits
+  end
+
+  def test_the_backoff_starts_again_after_a_connection_that_stayed_up
+    now = 0
+    waits = []
+    stream, = build(%w[c1000 c1000 c1000 ok], clock: -> { now += 31 }, silence_limit: 1_000_000, ping_interval: 1_000_000,
+                                             sleeper: ->(seconds) { waits << seconds }, jitter: -> { 0.25 })
+    collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    assert_equal [1.25, 1.25, 1.25], waits
   end
 
   def test_a_retry_after_of_zero_still_waits_the_minimum
@@ -527,6 +1379,17 @@ class StreamTest < Minitest::Test
 
     assert_equal 401, error.status
     assert_equal 2, client.opened, 'one try, one retry, then it ends'
+  end
+
+  def test_the_reconnecting_notice_after_a_401_handshake_says_why_and_waits_as_asked
+    waits = []
+    stream, = build(%w[hs401after ok], sleeper: ->(seconds) { waits << seconds })
+    events = collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
+
+    notice = events.grep(Stream::Notice).find { |event| event.kind == :reconnecting }
+    assert_instance_of TradersPost::AuthenticationError, notice.error
+    assert_equal 9.0, notice.error.retry_after
+    assert_equal [9.0], waits
   end
 
   def test_the_401_allowance_comes_back_after_a_connection_that_reached_hello
@@ -841,13 +1704,44 @@ class StreamTest < Minitest::Test
   end
 
   def test_drop_oldest_keeps_the_buffer_bounded_and_counts_what_it_dropped
-    stream, = build(%w[many], buffer: 2, overflow: :drop_oldest)
+    stream, = build(%w[many], buffer: 4, overflow: :drop_oldest) # room for a quote beside hello and subscribed
     stream.send(:start)
     wait_for { @gateway.entries(:recv).size >= 1 }
     wait_for { stream.dropped.positive? }
     stream.stop
 
     assert_operator stream.dropped, :>, 0
+  end
+
+  def test_drop_oldest_drops_quotes_only_and_holds_the_producer_when_none_is_waiting
+    queue = Stream::EventQueue.new(2, :drop_oldest)
+    first, second, third = Array.new(3) { |seq| Stream::OrderUpdate.new(seq: seq) }
+    queue.push(first)
+    queue.push(Stream::Quote.new(symbol: 'AAPL'))
+    queue.push(second)
+    assert_equal 1, queue.dropped
+
+    pushed = Thread::Queue.new
+    producer = Thread.new { pushed << queue.push(third) }
+    sleep 0.05
+    assert pushed.empty?, 'an order was dropped to make room'
+    assert_equal [first, second, third], [queue.pop, queue.pop, queue.pop]
+    assert pushed.pop
+    assert_equal 1, queue.dropped
+    producer.join(1)
+  ensure
+    queue&.close(drain: false)
+  end
+
+  def test_an_unsubscribed_id_is_forgotten
+    subscriptions = Stream::Subscriptions.new('m', [{ id: 'm1' }, { id: 'm2' }])
+    subscriptions.accepted('m1')
+    subscriptions.ended('m2')
+
+    assert subscriptions.remove('m1')
+    assert subscriptions.remove('m2')
+    assert_empty subscriptions.instance_variable_get(:@accepted)
+    assert_empty subscriptions.instance_variable_get(:@dead)
   end
 
   def test_a_full_blocking_queue_holds_the_producer_until_the_consumer_reads
@@ -912,21 +1806,31 @@ class StreamTest < Minitest::Test
     assert_equal 'AAPL', events.last.symbol
   end
 
-  def test_a_sources_subscription_names_only_the_sources_and_the_hello_lists_them
-    stream, = build(%w[src], market: { sources: %w[massive] }, trading_endpoint: false)
+  def test_a_sources_subscription_names_no_accounts_and_the_hello_lists_the_sources
+    stream, = build(%w[src], market: { symbols: %w[AAPL], sources: %w[massive] }, trading_endpoint: false)
     events = collect(stream) { |event| :done if event.is_a?(Stream::Subscribed) }
 
     assert_equal %w[massive traderspost], events.grep(Stream::Hello).first.sources.map { |source| source['id'] }
-    assert_equal({ 'op' => 'subscribe', 'id' => 'm1', 'channels' => ['quotes'], 'sources' => ['massive'] }, @gateway.received('subscribe').first.value)
+    assert_equal({ 'op' => 'subscribe', 'id' => 'm1', 'channels' => ['quotes'], 'symbols' => ['AAPL'], 'sources' => ['massive'] }, @gateway.received('subscribe').first.value)
     assert_equal %w[massive], events.last.sources
     assert_equal [], events.last.accounts
+  end
+
+  # The gateway refuses a quotes subscription without symbols: sources narrow one, they do not stand in for the symbols.
+  def test_quotes_without_symbols_are_refused_whatever_else_is_named
+    [{ sources: %w[massive] }, { symbols: [], sources: %w[massive] }, { accounts: 'all' }, []].each do |market|
+      error = assert_raises(TradersPost::InvalidArgumentError, market.inspect) { build(%w[ok], market: market) }
+      assert_equal 'market: needs symbols:', error.message
+    end
+    stream, = build(%w[ok])
+    assert_raises(TradersPost::InvalidArgumentError) { stream.subscribe(:market, sources: %w[massive]) }
   end
 
   def test_a_sources_subscription_can_be_added_to_a_running_stream
     stream, = build(%w[src], market: %w[AAPL], trading_endpoint: false)
     collect(stream) do |event|
       if event.is_a?(Stream::Hello)
-        stream.subscribe(:market, sources: %w[traderspost])
+        stream.subscribe(:market, symbols: %w[TSLA], sources: %w[traderspost])
         :done
       end
     end
@@ -963,6 +1867,26 @@ class StreamTest < Minitest::Test
     channels = @gateway.received('subscribe').map { |e| e.value['channels'] }
     wait_for { @gateway.received('subscribe').size >= 2 }
     assert_includes channels + @gateway.received('subscribe').map { |e| e.value['channels'] }, %w[orders positions]
+  end
+
+  # A subscribe that arrives while the refusal of the last one is being decided is refused itself, never taken and then lost.
+  def test_a_subscribe_racing_the_refusal_of_the_last_subscription_cannot_be_taken_and_then_ended
+    stream, = build(%w[refuseall], trading_endpoint: false)
+    racer = nil
+    stream.define_singleton_method(:subscribed?) do
+      live = super()
+      racer ||= Thread.new do
+        subscribe(:market, %w[MSFT])
+      rescue TradersPost::InvalidArgumentError => e
+        e.message
+      end
+      # until the racer has its answer, or waits for the lock this decision is made under
+      Thread.pass while racer.status == 'run'
+      live
+    end
+
+    assert_raises(TradersPost::StreamSubscriptionRefusedError) { collect(stream) { nil } }
+    assert_equal 'the stream is stopped', racer.value
   end
 
   def test_a_refused_subscription_with_no_other_one_ends_the_stream_after_its_message
@@ -1139,13 +2063,16 @@ class StreamTest < Minitest::Test
   end
 
   def test_subscriptions_are_replayed_after_a_reconnect_and_an_ended_one_is_not
-    stream, = build(%w[bye ok], market: %w[AAPL], trading: nil)
+    # The reconnect waits for the unsubscribe: one that came first would rightly replay m1.
+    unsubscribed = Thread::Queue.new
+    stream, = build(%w[bye ok], market: %w[AAPL], trading: nil, sleeper: ->(_) { unsubscribed.pop })
     added = nil
     hellos = 0
     collect(stream) do |event|
       if event.is_a?(Stream::Subscribed) && added.nil?
         added = stream.subscribe(:market, %w[TSLA])
         stream.unsubscribe('m1')
+        unsubscribed.close
       end
       hellos += 1 if event.is_a?(Stream::Hello)
       :done if hellos == 2 && wait_for { @gateway.received('subscribe').any? { |e| e.ticket == 'ok-2' } }
@@ -1167,10 +2094,76 @@ class StreamTest < Minitest::Test
     assert_equal false, stream.unsubscribe('nope')
   end
 
-  def test_subscribe_needs_an_endpoint_the_stream_has
+  def test_subscribing_to_an_endpoint_the_stream_is_not_on_connects_it
+    stream, = build(%w[ok])
+    subscribed = []
+    id = nil
+    collect(stream) do |event|
+      next unless event.is_a?(Stream::Subscribed)
+
+      subscribed << [event.endpoint, event.id]
+      id ||= stream.subscribe(:trading, channels: %w[orders])
+      :done if subscribed.size == 2
+    end
+
+    assert_equal 't1', id
+    assert_equal [[:market, 'm1'], [:trading, 't1']], subscribed
+    assert_equal %w[orders], @gateway.received('subscribe').last.value['channels']
+  end
+
+  def test_subscribing_to_another_endpoint_before_the_stream_starts_connects_both
     stream, = build(%w[ok])
 
-    assert_raises(TradersPost::InvalidArgumentError) { stream.subscribe(:trading, true) }
+    assert_equal 't1', stream.subscribe(:trading)
+    endpoints = []
+    collect(stream) do |event|
+      endpoints << event.endpoint if event.is_a?(Stream::Subscribed)
+      :done if endpoints.size == 2
+    end
+
+    assert_equal %i[market trading], endpoints.sort
+  end
+
+  def test_subscribing_to_an_endpoint_the_session_lacks_keeps_the_running_stream
+    stream, = build(%w[ok], trading_endpoint: false)
+    notice = nil
+    quoted = false
+    collect(stream) do |event|
+      if event.is_a?(Stream::Quote) && !quoted
+        quoted = true
+        stream.subscribe(:trading)
+      elsif event.is_a?(Stream::Notice) && event.kind == :no_endpoint
+        notice = event
+        stream.subscribe(:market, %w[MSFT])
+      end
+      :done if notice && event.is_a?(Stream::Subscribed)
+    end
+
+    assert_equal :trading, notice.endpoint
+    assert_includes notice.message, 'no trading endpoint'
+    assert_instance_of TradersPost::ConfigurationError, notice.error
+  end
+
+  def test_an_added_endpoint_the_session_lacks_raises_when_nothing_else_is_subscribed
+    stream, = build(%w[ok], trading_endpoint: false)
+
+    error = assert_raises(TradersPost::ConfigurationError) do
+      collect(stream) do |event|
+        next unless event.is_a?(Stream::Subscribed)
+
+        stream.unsubscribe('m1')
+        stream.subscribe(:trading)
+        nil
+      end
+    end
+    assert_includes error.message, 'no trading endpoint'
+  end
+
+  def test_subscribe_refuses_what_is_not_a_subscription
+    stream, = build(%w[ok])
+
+    assert_raises(TradersPost::InvalidArgumentError) { stream.subscribe(:orders, true) }
+    assert_raises(TradersPost::InvalidArgumentError) { stream.subscribe(:trading, false) }
     assert_raises(TradersPost::InvalidArgumentError) { stream.subscribe(:market, []) }
     assert_equal 'm2', stream.subscribe(:market, %w[MSFT])
   end
@@ -1195,12 +2188,13 @@ class StreamTest < Minitest::Test
     rescue IOError
       nil
     end
-    stream, = build(%w[ok], proxy: "http://me:s%40cret@127.0.0.1:#{proxy.addr[1]}")
+    # a `+` is a plus in the credentials of an address, not a space as in a form
+    stream, = build(%w[ok], proxy: "http://me+you:s%40c+r%20t@127.0.0.1:#{proxy.addr[1]}")
     collect(stream) { |event| :done if event.is_a?(Stream::Quote) }
     request = seen.pop
 
     assert_includes request, "CONNECT 127.0.0.1:#{@gateway.port} HTTP/1.1"
-    assert_includes request, "Proxy-Authorization: Basic #{['me:s@cret'].pack('m0')}"
+    assert_includes request, "Proxy-Authorization: Basic #{['me+you:s@c+r t'].pack('m0')}"
   ensure
     proxy&.close
   end

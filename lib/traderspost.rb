@@ -1770,13 +1770,14 @@ module TradersPost
       end
 
       # Rotate a strategy webhook address
+      # A repeat with the same idempotency key raises {SecretNotReplayedError}: read the address with {#get_webhook}.
       # Gives the strategy a new webhook address and stops the old one working. The new address is in the answer, and it is also what `GET /v1/strategies/{id}/webhook` returns from now on. It is a secret: anyone who has it can send the strategy a signal without a credential, so rotating it needs what reading it needs: the `write:config` scope and the trading write scope of every side the strategy trades on, as `POST /v1/signals` does (`write:trading:paper` at least). With `dry_run=true` it rotates nothing and needs the same scopes.  Needs the `write:config` scope.  Needs, by what the call acts on, one of: `write:trading:paper`; `write:trading:live`; `write:trading:paper` and `write:trading:live`.
       # @param id [String] The id of the strategy.
       # @param idempotency_key [String] Optional. Send a key if you may retry this request: a retry with the same key and request gets the first answer back and does nothing twice. Without a key a retried request is executed again. Kept for 24 hours. A preview (`dry_run=true`) changes nothing and reserves no key, so send none with it. A call that fails does not use the key up: the same key runs again. The exception is a lost database connection, which may have saved the change: the answer then says the key is kept (`Idempotency-Key-Kept: true`), and the same key is refused with 409. The answer holds a secret, so a replay says the change was applied and does not repeat the secret.
       # @param request_options [RequestOptions, Hash, nil] this call only: `timeout:` (seconds, the whole call), `idempotency_key:` (a write), `headers:` (extra request headers), `on_response:` (called with the status, headers and request id of the final answer); see {RequestOptions}
       # @return [WebhookUrl]
       def rotate_webhook(id, idempotency_key: nil, request_options: nil)
-        written(@api.rotate_strategy_webhook(id, { idempotency_key: idempotency_key, debug_return_type: 'StrategiesWebhookRotateWritten', request_options: request_options }.compact))
+        written_secret(@api.rotate_strategy_webhook(id, { idempotency_key: idempotency_key, debug_return_type: 'StrategiesWebhookRotateWritten', request_options: request_options }.compact))
       end
 
       # Preview: Rotate a strategy webhook address
@@ -2370,6 +2371,10 @@ module TradersPost
     ResponseResource
     TokenSource
     CaFile
+    ProxyAddress
+    HeaderValue
+    RedactedJson
+    KeywordHints
     AccountApi
     BrokersApi
     ConnectionAccountsApi

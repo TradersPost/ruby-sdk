@@ -171,7 +171,8 @@ module TradersPost
       end
 
       if attributes.key?(:'asset_classes')
-        if (value = attributes[:'asset_classes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'asset_classes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'asset_classes'))
           self.asset_classes = value
         end
       else

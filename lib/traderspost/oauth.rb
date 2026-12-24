@@ -65,6 +65,8 @@ module TradersPost
 
     # Ruby's own format: an OAuth error has no request id or problem to add.
     def detailed_message(highlight: false, **)
+      return message unless Exception.method_defined?(:detailed_message)
+
       Exception.instance_method(:detailed_message).bind_call(self, highlight: highlight)
     end
   end
@@ -80,6 +82,8 @@ module TradersPost
   #   tokens = oauth.exchange(code: code, redirect_uri: 'https://app.example/cb', code_verifier: request.code_verifier)
   #   client = TradersPost::Client.new(tokens.access_token)
   class OAuth
+    include RedactedJson
+
     # The sign-in page of the production API.
     DEFAULT_AUTHORIZATION_URL = 'https://app.traderspost.io/oauth/authorize'
     # The most an OAuth endpoint's answer is read to: they are small, and a larger one is not one of theirs.
@@ -111,6 +115,8 @@ module TradersPost
     # - `state`: compared with the `state` of the redirect ({OAuth.parse_callback} does);
     # - `code_verifier`: the secret half of the PKCE pair, which {OAuth#exchange} sends.
     AuthorizationRequest = Struct.new(:url, :state, :code_verifier, keyword_init: true) do
+      include RedactedJson
+
       def inspect
         "#<#{self.class.name} url=#{url.inspect} state=#{state.inspect}>"
       end
@@ -125,6 +131,8 @@ module TradersPost
     # The app the server made. `client_secret` is in the answer once. Its text never shows the secret.
     RegisteredClient = Struct.new(:client_id, :client_secret, :client_id_issued_at, :client_secret_expires_at, :client_name, :redirect_uris,
                                   :grant_types, :response_types, :token_endpoint_auth_method, keyword_init: true) do
+      include RedactedJson
+
       def inspect
         "#<#{self.class.name} client_id=#{client_id.inspect} client_name=#{client_name.inspect}>"
       end
@@ -145,6 +153,8 @@ module TradersPost
     #
     # Its text never shows the tokens.
     TokenSet = Struct.new(:access_token, :token_type, :refresh_token, :scopes, :expires_at, keyword_init: true) do
+      include RedactedJson
+
       # Whether the access token is past `expires_at`, or will be within `margin` seconds: renew before a call, not after the 401. Any margin
       # is safe, an infinite one included (the time left is compared with it, nothing is added to a Time).
       def expired?(margin = 0)
@@ -168,6 +178,11 @@ module TradersPost
     # `client_id` is the address the document is served from: https, with a path and no fragment. `client_uri` and `logo_uri` are optional and
     # left out of the document when empty.
     ClientMetadataDocument = Struct.new(:client_id, :client_name, :redirect_uris, :client_uri, :logo_uri, keyword_init: true) do
+      # The same document for what serializes through `as_json` (ActiveSupport would list the members without the fixed fields).
+      def as_json(*)
+        to_document.transform_keys(&:to_s)
+      end
+
       # The limits of the server (`App\OAuth\ClientMetadata`): a client id and a name of 100 characters, 1 to 20 redirect URIs.
       # @raise [InvalidArgumentError]
       # @return [self]
@@ -221,7 +236,7 @@ module TradersPost
     # authorization server; nil when the header does not carry one. {OAuthError#challenge} keeps the header of a refused OAuth call.
     # @return [String, nil]
     def self.resource_metadata_url(www_authenticate)
-      www_authenticate.to_s[/resource_metadata="([^"]+)"/i, 1]
+      www_authenticate.to_s.scrub[/resource_metadata="([^"]+)"/i, 1]
     end
 
     # Reads the address the person came back to and returns the authorization code. It refuses, with an {OAuthError} and before anything
@@ -367,7 +382,8 @@ module TradersPost
     # @param timeout [Numeric] seconds a call may take, in total: finite and positive, and taken as 3600 at most
     # @param user_agent [String, nil] appended to the User-Agent of every request
     # @param ca_file [String, nil] a PEM bundle of certificate authorities to trust, for a private CA
-    # @param proxy [String, nil] an HTTP proxy, `http://host:port`
+    # @param proxy [String, nil] a proxy as libcurl reads one, `[scheme://][user:password@]host[:port]` (http, https, socks4, socks5...);
+    #   `''` uses none at all, not even one of the environment
     # @param authorization_endpoint [String, nil] instead of the production sign-in page; {#with_metadata} sets the three endpoints from what the
     #   server said about itself
     # @param token_endpoint [String, nil] instead of `<base_url>/oauth/token`
@@ -392,13 +408,12 @@ module TradersPost
       @http_client = http_client
       @timeout = [timeout, MAX_TIMEOUT].min
       @ca_file = CaFile.check(ca_file)
-      @proxy = proxy
+      @proxy = ProxyAddress.check(proxy)
       # A missing endpoint means the default ({#with_metadata} leaves out the ones a server did not announce).
       @authorization_endpoint = checked_endpoint(authorization_endpoint, 'authorization_endpoint')
       @token_endpoint = checked_endpoint(token_endpoint, 'token_endpoint')
       @registration_endpoint = checked_endpoint(registration_endpoint, 'registration_endpoint')
-      @user_agent = "traderspost-ruby/#{VERSION}"
-      @user_agent = "#{@user_agent} #{user_agent}" unless user_agent.nil? || user_agent.to_s.empty?
+      @user_agent = HeaderValue.user_agent(user_agent)
     end
 
     # The same helpers with the endpoints the server announced (see {#discover}). An endpoint the server left blank keeps the value it has here.
@@ -469,8 +484,8 @@ module TradersPost
 
       payload = { redirect_uris: redirect_uris, token_endpoint_auth_method: method.to_s }
       payload[:client_name] = name unless name.nil? || name.to_s.empty?
-      data = send_request(:post, @registration_endpoint || "#{@base_url}/oauth/register", body: JSON.generate(payload), content_type: 'application/json')
-      raise OAuthError.new(code: OAuthError::BAD_RESPONSE, description: 'the registration answer has no client_id') unless data['client_id'].is_a?(String) && !data['client_id'].empty?
+      data = send_request(:post, @registration_endpoint || "#{@base_url}/oauth/register", body: JSON.generate(payload), content_type: 'application/json', secret: true)
+      raise bad_answer('the registration answer has no client_id', 0, secret: true) unless data['client_id'].is_a?(String) && !data['client_id'].empty?
 
       # Only the client_id is required: the secret is shown once, so a field of the wrong type is as good as missing, never a failed answer.
       RegisteredClient.new(
@@ -512,7 +527,8 @@ module TradersPost
       AuthorizationRequest.new(url: "#{endpoint}#{endpoint.include?('?') ? '&' : '?'}#{URI.encode_www_form(query)}", state: state, code_verifier: verifier)
     end
 
-    # Trades the code for tokens. A code works once: using it again is an `invalid_grant` that also revokes what it issued.
+    # Trades the code for tokens. A code works once: using it again is an `invalid_grant` that also revokes what it issued. After a call
+    # that ends without an answer, or with one that cannot be used (a proxy's 5xx, not JSON, too large), count the code as spent.
     #
     # @param code [String] from {OAuth.parse_callback}
     # @param redirect_uri [String] the one of the authorization request, exactly
@@ -531,7 +547,8 @@ module TradersPost
     end
 
     # Renews the access token. The refresh token rotates: store the one in the result. A server that answers none keeps the old one valid, so
-    # the result carries it.
+    # the result carries it. After a call that ends without an answer, or with one that cannot be used (a proxy's 5xx, not JSON, too
+    # large), count the refresh token as spent.
     #
     # @param refresh_token [String]
     # @param scopes [Array<String>, nil] fewer scopes than the grant has; the new access token carries only those. A scope the grant never had is
@@ -561,6 +578,7 @@ module TradersPost
       base_url = Client::DEFAULT_BASE_URL if base_url.nil?
       base_url = base_url.to_s.sub(%r{/+\z}, '')
       raise ConfigurationError, 'the base URL of the OAuth helpers must be an https address (http only for the machine you are on)' unless secure_address?(base_url)
+      raise ConfigurationError, 'the base URL of the OAuth helpers must have no query or fragment' if base_url.match?(/[?#]/)
 
       base_url
     end
@@ -626,10 +644,10 @@ module TradersPost
         form += [['client_id', @client_id.to_s]]
       end
       data = send_request(:post, @token_endpoint || "#{@base_url}/oauth/token", body: URI.encode_www_form(form),
-                                                                                 content_type: 'application/x-www-form-urlencoded', headers: headers)
+                                                                                 content_type: 'application/x-www-form-urlencoded', headers: headers, secret: true)
       access_token = data['access_token']
       unless access_token.is_a?(String) && !access_token.empty?
-        raise OAuthError.new(code: OAuthError::BAD_RESPONSE, description: 'the token answer has no access_token', status: 200)
+        raise bad_answer('the token answer has no access_token', 200, secret: true)
       end
 
       # Only the access token is required: the code is spent, so a quirk of another field must not lose the tokens. A field of the wrong type is
@@ -637,7 +655,7 @@ module TradersPost
       token_type = data['token_type']
       token_type = nil unless token_type.is_a?(String) && !token_type.empty?
       unless token_type.nil? || token_type.casecmp?('bearer')
-        raise OAuthError.new(code: OAuthError::BAD_RESPONSE, description: 'the token answer is not a bearer token', status: 200)
+        raise bad_answer('the token answer is not a bearer token', 200, secret: true)
       end
 
       refresh_token = data['refresh_token'].is_a?(String) && !data['refresh_token'].empty? ? data['refresh_token'] : previous_refresh
@@ -672,11 +690,14 @@ module TradersPost
 
     # Sends the request without a bearer token, follows no redirect, and reads an answer of 2xx as a JSON object and any other as an {OAuthError}.
     # A failure to get an answer is a {ConnectionError} or a {TimeoutError}.
-    def send_request(verb, url, body: nil, content_type: nil, headers: {})
+    def send_request(verb, url, body: nil, content_type: nil, headers: {}, secret: false)
       request_headers = { 'Accept' => 'application/json', 'User-Agent' => @user_agent }.merge(headers)
       request_headers['Content-Type'] = content_type unless content_type.nil?
-      options = { method: verb, headers: request_headers, timeout: @timeout, followlocation: false }
+      options = { method: verb, headers: request_headers, timeout: @timeout, followlocation: false, accept_encoding: 'gzip' }
       options[:body] = body unless body.nil?
+      # A code and a refresh token work once, and libcurl sends a request again by itself when a connection it reused dies: a POST
+      # gets a connection of its own, which is not kept.
+      options.merge!(fresh_connect: true, forbid_reuse: true) unless verb == :get
       options[:proxy] = @proxy unless @proxy.nil?
       options[:cainfo] = @ca_file unless @ca_file.nil?
       request = Typhoeus::Request.new(url, options)
@@ -693,19 +714,20 @@ module TradersPost
       end
       response = @http_client ? @http_client.call(request) : request.run
       host = URI.parse(url).host.to_s
-      raise_without_answer(response, host) unless too_large
+      raise_without_answer(response, host) unless too_large || (secret && whole_answer?(response, received))
 
       status = response.code.to_i
       answer = received.empty? ? response.body.to_s : received
       too_large ||= answer.bytesize > BODY_LIMIT
-      raise OAuthError.new(code: OAuthError::BAD_RESPONSE, description: "the answer of #{host} is larger than the limit", status: status) if too_large
+      raise bad_answer("the answer of #{host} is larger than the limit", status, secret: secret && status.between?(200, 299)) if too_large
 
-      parse_answer(response, status, answer.dup.force_encoding(Encoding::UTF_8), host)
+      parse_answer(response, status, answer.dup.force_encoding(Encoding::UTF_8), host, secret)
     rescue URI::InvalidURIError
-      raise InvalidArgumentError, 'the OAuth endpoint is not an address'
+      # no cause: it can come from an `http_client:`, and repeats the address it could not read
+      raise InvalidArgumentError, 'the OAuth endpoint is not an address', cause: nil
     end
 
-    def parse_answer(response, status, answer, host)
+    def parse_answer(response, status, answer, host, secret)
       parsed = begin
         JSON.parse(answer)
       rescue JSON::ParserError
@@ -726,13 +748,28 @@ module TradersPost
                              challenge: header(response, 'WWW-Authenticate'))
       end
 
-      raise OAuthError.new(code: OAuthError::BAD_RESPONSE, description: "the answer of #{host} is not a JSON object", status: status)
+      raise bad_answer("the answer of #{host} is not a JSON object", status, secret: secret)
+    end
+
+    # A success this cannot use. The tokens and the client secret of an answer are in no error (an {OAuthError} has no body, and no
+    # parser's error is its cause); for those answers the message says so.
+    def bad_answer(description, status, secret:)
+      description = "#{description}. #{Transport::BODY_LEFT_OUT.chomp('.')}" if secret
+      OAuthError.new(code: OAuthError::BAD_RESPONSE, description: description, status: status)
     end
 
     def header(response, name)
       found = (response.headers || {}).find { |key, _| key.to_s.casecmp?(name) }
       value = found && found[1]
       value.is_a?(Array) ? value.first : value
+    end
+
+    # What these answers hold is issued once, so a JSON object that arrived whole is kept when the connection breaks right after it.
+    # One cut anywhere inside does not parse.
+    def whole_answer?(response, received)
+      response.code.to_i.between?(200, 299) && JSON.parse(received.dup.force_encoding(Encoding::UTF_8)).is_a?(Hash)
+    rescue JSON::ParserError
+      false
     end
 
     # A response with no status, or one cut short, is no answer: the same errors as for the API's calls (the caller decides what to do).

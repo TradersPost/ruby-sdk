@@ -179,7 +179,8 @@ module TradersPost
       end
 
       if attributes.key?(:'take_profit')
-        if (value = attributes[:'take_profit']).is_a?(Hash)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'take_profit']).is_a?(Hash) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'take_profit'))
           self.take_profit = value
         end
       else
@@ -187,7 +188,8 @@ module TradersPost
       end
 
       if attributes.key?(:'stop_loss')
-        if (value = attributes[:'stop_loss']).is_a?(Hash)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'stop_loss']).is_a?(Hash) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'stop_loss'))
           self.stop_loss = value
         end
       else

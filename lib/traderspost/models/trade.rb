@@ -319,7 +319,8 @@ module TradersPost
       end
 
       if attributes.key?(:'plan_message_codes')
-        if (value = attributes[:'plan_message_codes']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'plan_message_codes']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'plan_message_codes'))
           self.plan_message_codes = value
         end
       else
@@ -327,7 +328,8 @@ module TradersPost
       end
 
       if attributes.key?(:'plan_messages')
-        if (value = attributes[:'plan_messages']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'plan_messages']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'plan_messages'))
           self.plan_messages = value
         end
       else

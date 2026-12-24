@@ -98,7 +98,8 @@ module TradersPost
       end
 
       if attributes.key?(:'would_grant_access_to')
-        if (value = attributes[:'would_grant_access_to']).is_a?(Array)
+        # a nil given for a nullable member is kept, so that it is sent and clears the setting
+        if (value = attributes[:'would_grant_access_to']).is_a?(Array) || (value.nil? && self.class.acceptable_openapi_nullable.include?(:'would_grant_access_to'))
           self.would_grant_access_to = value
         end
       else

@@ -30,10 +30,39 @@ module TradersPost
       outcome.result
     end
 
+    # {#written} for a result with a secret (the address of a webhook): the answer to a repeated key leaves the secret out, and a
+    # blank address must not be handed on as the new one. Decided by the missing address alone: a proxy may strip the header that
+    # marks a replay.
+    def written_secret(outcome)
+      # asked before {#written}: a change with no result at all has no address either, and is no unreadable answer
+      secret_not_replayed! if outcome && outcome.dry_run != true && outcome.result&.url.to_s.empty?
+
+      written(outcome)
+    end
+
+    def secret_not_replayed!
+      info = Thread.current[Transport::LAST_RESPONSE]
+      applied = Thread.current[Transport::LAST_BODY]&.fetch(2) || Response.new(nil, info).idempotent_replayed?
+      message = if applied
+                  'The webhook address was already rotated with this idempotency key, and the answer to a repeated key leaves out the new address.'
+                else
+                  'The answer to the rotation had no webhook address.'
+                end
+      message = "#{message} Read it with strategies.get_webhook(id). Do not rotate again with a new key: that replaces the address again. " \
+                "#{Transport::BODY_LEFT_OUT}"
+      error = SecretNotReplayedError.new(message, status: info&.status, code: 'secret_not_replayed', request_id: info&.request_id,
+                                                  retry_after: info&.retry_after, headers: info&.headers)
+      error.idempotency_key = Thread.current[Transport::LAST_WRITE_KEY]
+      raise error
+    end
+
     # The write may have been applied: the error says so and keeps the key it was sent with.
     def unreadable_write!(message)
       info = Thread.current[Transport::LAST_RESPONSE]
-      error = DecodeError.new(message, status: info&.status, request_id: info&.request_id)
+      body, secret = Thread.current[Transport::LAST_BODY]
+      message = "#{message} #{Transport::BODY_LEFT_OUT}" if secret
+      error = DecodeError.new(message, status: info&.status, request_id: info&.request_id, retry_after: info&.retry_after,
+                                       headers: info&.headers, body: body)
       error.outcome_unknown = true
       error.idempotency_key = Thread.current[Transport::LAST_WRITE_KEY]
       raise error
